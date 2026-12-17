@@ -26,7 +26,6 @@ export default function Perfil() {
     ['Jogador', p.jogador],
     ['Academia', p.academia],
     ['Origem', p.origem],
-    ['Afiliação', p.afiliacao],
     ['Idade', p.idade],
     ['Pronomes', p.pronomes],
     ['Gênero', p.genero],
