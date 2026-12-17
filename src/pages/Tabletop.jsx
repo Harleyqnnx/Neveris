@@ -5,6 +5,7 @@ import { LADOS, rolarFormula } from '../lib/rolagem'
 import { useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
 import TrilhaSonora from '../components/TrilhaSonora'
+import VisorMapa from '../components/VisorMapa'
 
 // o motor 3D (three.js) só é baixado quando alguém abre a página de dados
 const Mesa3D = lazy(() => import('../components/Mesa3D'))
@@ -43,6 +44,34 @@ function formulaDaMesa(mesa, mod) {
   let f = partes.join('+')
   if (mod) f += `${mod > 0 ? '+' : ''}${mod}`
   return f
+}
+
+// mapas lado a lado com a trilha e os dados; cada um escolhe o que quer ver
+function MapasDaMesa({ admin }) {
+  const { dados } = useConsulta((sb) =>
+    sb.from('mapas').select('id, titulo, regiao, imagem_url').not('imagem_url', 'is', null).order('ordem').order('titulo'), [admin])
+  const mapas = dados || []
+  const [escolhido, setEscolhido] = useState(() => ler('neveris-tabletop-mapa', null))
+  if (!mapas.length) return null
+  const atual = mapas.find((m) => m.id === escolhido) || mapas[0]
+  function escolher(id) { setEscolhido(id); guardar('neveris-tabletop-mapa', id) }
+  return (
+    <>
+      <h2 className="tabletop-secao"><Estrela tamanho={14} /> Mapa</h2>
+      <section className="tabletop-mapas" aria-label="Mapa">
+        {mapas.length > 1 && (
+          <div className="tabletop-mapas-escolha">
+            {mapas.map((m) => (
+              <button key={m.id} aria-pressed={m.id === atual.id} onClick={() => escolher(m.id)}>
+                <img src={m.imagem_url} alt="" loading="lazy" /> {m.titulo}
+              </button>
+            ))}
+          </div>
+        )}
+        <VisorMapa key={atual.id} src={atual.imagem_url} alt={atual.titulo} />
+      </section>
+    </>
+  )
 }
 
 export default function Tabletop() {
@@ -134,10 +163,12 @@ export default function Tabletop() {
       <header className="pagina-topo" style={{ paddingBottom: 30 }}>
         <div className="sobretitulo"><Estrela tamanho={12} /> A mesa</div>
         <h1>Tabletop</h1>
-        <p>A trilha sonora da sessão e os dados, no mesmo lugar.</p>
+        <p>A trilha sonora, o mapa e os dados da sessão, no mesmo lugar.</p>
       </header>
 
       <TrilhaSonora admin={admin} userId={sessao?.user?.id} />
+
+      <MapasDaMesa admin={admin} />
 
       <h2 className="tabletop-secao"><Estrela tamanho={14} /> Dados</h2>
 

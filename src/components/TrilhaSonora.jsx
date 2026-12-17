@@ -8,6 +8,30 @@ function lerVolume() {
   try { const v = Number(localStorage.getItem('neveris-trilha-volume')); return Number.isFinite(v) && v > 0 ? v : 60 } catch { return 60 }
 }
 
+// títulos das faixas, buscados uma vez por vídeo e guardados enquanto a página estiver aberta
+const cacheTitulos = new Map()
+async function buscarTitulo(id) {
+  if (cacheTitulos.has(id)) return cacheTitulos.get(id)
+  const url = `https://www.youtube.com/watch?v=${id}`
+  const fontes = [
+    `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`,
+    `https://noembed.com/embed?url=${encodeURIComponent(url)}`,
+  ]
+  for (const f of fontes) {
+    try {
+      const r = await fetch(f)
+      if (!r.ok) continue
+      const d = await r.json()
+      if (d?.title) {
+        const t = { titulo: d.title, autor: (d.author_name || '').replace(/ - Topic$/, '') }
+        cacheTitulos.set(id, t)
+        return t
+      }
+    } catch { /* tenta a próxima fonte */ }
+  }
+  return null
+}
+
 function Icone({ nome }) {
   const p = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true }
   if (nome === 'tocar') return <svg {...p}><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
@@ -30,6 +54,10 @@ export default function TrilhaSonora({ admin, userId }) {
   const [erro, setErro] = useState('')
   const [nova, setNova] = useState({ nome: '', link: '' })
   const [salvando, setSalvando] = useState(false)
+  const [faixas, setFaixas] = useState([]) // ids dos vídeos da playlist carregada
+  const [titulos, setTitulos] = useState({})
+  const [mostrarNova, setMostrarNova] = useState(false)
+  const listaFaixas = useRef(null)
 
   const caixaPlayer = useRef(null)
   const player = useRef(null)
@@ -166,6 +194,12 @@ export default function TrilhaSonora({ admin, userId }) {
     const p = player.current
     if (!p) return
     const d = p.getVideoData?.() || {}
+    const ids = p.getPlaylist?.() || []
+    setFaixas((antes) => (antes.length === ids.length && antes.every((x, i) => x === ids[i]) ? antes : ids))
+    if (d.video_id && d.title && !cacheTitulos.has(d.video_id)) {
+      cacheTitulos.set(d.video_id, { titulo: d.title, autor: (d.author || '').replace(/ - Topic$/, '') })
+      setTitulos((t) => ({ ...t, [d.video_id]: cacheTitulos.get(d.video_id) }))
+    }
     setInfo({
       titulo: d.title || '', autor: d.author || '',
       faixa: (p.getPlaylistIndex?.() ?? -1) + 1, total: p.getPlaylist?.()?.length || 0,
@@ -247,6 +281,38 @@ export default function TrilhaSonora({ admin, userId }) {
     await comando({ list_id: est.list_id, nome: est.playlist_nome, indice, posicao: 0, tocando: true })
   }
 
+  async function escolherFaixa(indice) {
+    const est = estadoRef.current
+    if (!admin || !est?.list_id) return
+    await comando({ list_id: est.list_id, nome: est.playlist_nome, indice, posicao: 0, tocando: true })
+  }
+
+  // busca os nomes das faixas da playlist carregada, poucas de cada vez
+  useEffect(() => {
+    let vivo = true
+    const faltam = faixas.filter((id) => !cacheTitulos.has(id))
+    setTitulos(Object.fromEntries(faixas.filter((id) => cacheTitulos.has(id)).map((id) => [id, cacheTitulos.get(id)])))
+    async function trabalhador() {
+      while (vivo && faltam.length) {
+        const id = faltam.shift()
+        const t = await buscarTitulo(id)
+        if (vivo && t) setTitulos((x) => ({ ...x, [id]: t }))
+      }
+    }
+    for (let i = 0; i < 4; i++) trabalhador()
+    return () => { vivo = false }
+  }, [faixas])
+
+  // mantém a faixa atual à vista na lista
+  useEffect(() => {
+    const el = listaFaixas.current?.querySelector('li.atual')
+    if (el && listaFaixas.current) {
+      const caixa = listaFaixas.current
+      const topo = el.offsetTop - caixa.offsetTop
+      if (topo < caixa.scrollTop || topo > caixa.scrollTop + caixa.clientHeight - el.offsetHeight) caixa.scrollTop = topo - 8
+    }
+  }, [info.faixa, faixas])
+
   async function parar() {
     await comando({ list_id: null, nome: null, indice: 0, posicao: 0, tocando: false })
   }
@@ -266,6 +332,7 @@ export default function TrilhaSonora({ admin, userId }) {
     setSalvando(false)
     if (error) { setErro('Não foi possível salvar: ' + error.message); return }
     setNova({ nome: '', link: '' })
+    setMostrarNova(false)
     carregarPlaylists()
   }
 
@@ -276,6 +343,7 @@ export default function TrilhaSonora({ admin, userId }) {
   }
 
   const temTrilha = Boolean(estado?.list_id)
+  const indiceAtual = info.faixa - 1
 
   return (
     <section className="trilha" aria-label="Trilha sonora">
@@ -360,15 +428,50 @@ export default function TrilhaSonora({ admin, userId }) {
             )
           })}
         </ul>
-        {admin && (
+        {admin && !mostrarNova && (
+          <button className="trilha-mais" onClick={() => setMostrarNova(true)}>+ Adicionar playlist</button>
+        )}
+        {admin && mostrarNova && (
           <form className="trilha-nova" onSubmit={salvarPlaylist}>
             <input required maxLength={60} placeholder="Nome (ex.: Taverna, Combate)" value={nova.nome}
               onChange={(e) => setNova((n) => ({ ...n, nome: e.target.value }))} aria-label="Nome da playlist" />
             <input required placeholder="Link da playlist no YouTube Music" value={nova.link}
               onChange={(e) => { setNova((n) => ({ ...n, link: e.target.value })); setErro('') }} aria-label="Link da playlist" />
-            <button className="botao pequeno" disabled={salvando}>{salvando ? 'Salvando…' : '+ Salvar playlist'}</button>
+            <div className="trilha-nova-botoes">
+              <button type="button" className="botao secundario pequeno" onClick={() => setMostrarNova(false)}>Cancelar</button>
+              <button className="botao pequeno" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar playlist'}</button>
+            </div>
             <small>A playlist precisa ser pública ou não listada.</small>
           </form>
+        )}
+
+        {entrou && temTrilha && faixas.length > 0 && (
+          <div className="trilha-faixas">
+            <span className="rotulo-mini">Faixas · {estado.playlist_nome}</span>
+            <ol ref={listaFaixas}>
+              {faixas.map((id, i) => {
+                const t = titulos[id]
+                const atual = i === indiceAtual
+                const conteudo = (
+                  <>
+                    <span className="trilha-fx-num">{atual && estado.tocando ? <span className="ondas"><i /><i /><i /></span> : i + 1}</span>
+                    <img src={`https://i.ytimg.com/vi/${id}/default.jpg`} alt="" loading="lazy" />
+                    <span className="trilha-fx-texto">
+                      <strong>{t?.titulo || `Faixa ${i + 1}`}</strong>
+                      {t?.autor && <small>{t.autor}</small>}
+                    </span>
+                  </>
+                )
+                return (
+                  <li key={`${id}-${i}`} className={atual ? 'atual' : ''}>
+                    {admin
+                      ? <button className="trilha-fx" onClick={() => escolherFaixa(i)} title="Tocar esta faixa para todos">{conteudo}</button>
+                      : <span className="trilha-fx">{conteudo}</span>}
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
         )}
       </div>
     </section>

@@ -988,3 +988,36 @@ button.trilha-pl:hover { background: var(--superficie-2); }
 .trilha-nova input:focus { outline: none; border-color: var(--magia); }
 .trilha-nova small { color: var(--texto-suave); font-size: .75rem; }
 .trilha-player { max-height: 340px; width: 100%; }
+
+/* Tabletop: lista de faixas */
+.trilha-mais { align-self: flex-start; border: 1px dashed var(--borda); background: none; color: var(--texto-suave); border-radius: 999px;
+  padding: 7px 14px; font-weight: 700; font-size: .82rem; cursor: pointer; }
+.trilha-mais:hover { color: var(--texto-forte); border-color: var(--brilho); }
+.trilha-nova-botoes { display: flex; gap: 8px; }
+.trilha-nova-botoes .botao { flex: 1; }
+.trilha-faixas { display: flex; flex-direction: column; gap: 8px; min-height: 0; margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--borda); }
+.trilha-faixas .rotulo-mini { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trilha-faixas ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 380px; overflow-y: auto;
+  scrollbar-width: thin; }
+.trilha-faixas li { border-radius: 12px; }
+.trilha-faixas li.atual { background: var(--superficie-2); }
+.trilha-fx { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 0; background: none; border-radius: 12px;
+  color: var(--texto-forte); text-align: left; font: inherit; }
+button.trilha-fx { cursor: pointer; }
+button.trilha-fx:hover { background: var(--superficie-2); }
+.trilha-fx-num { width: 22px; flex-shrink: 0; display: grid; place-items: center; font-size: .78rem; font-weight: 700; color: var(--texto-suave); }
+.trilha-fx img { width: 44px; height: 33px; object-fit: cover; border-radius: 6px; flex-shrink: 0; background: var(--superficie); }
+.trilha-fx-texto { min-width: 0; display: flex; flex-direction: column; }
+.trilha-fx-texto strong { font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trilha-fx-texto small { font-size: .76rem; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+li.atual .trilha-fx-texto strong { color: var(--brilho); font-weight: 800; }
+
+/* Tabletop: mapa */
+.tabletop-mapas { display: flex; flex-direction: column; gap: 14px; }
+.tabletop-mapas-escolha { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.tabletop-mapas-escolha button { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; border: 1px solid var(--borda);
+  background: var(--superficie); color: var(--texto-forte); font-weight: 600; font-size: .88rem; cursor: pointer; }
+.tabletop-mapas-escolha button:hover { border-color: var(--brilho); }
+.tabletop-mapas-escolha button[aria-pressed="true"] { background: var(--primaria); border-color: var(--primaria); color: var(--primaria-texto); }
+.tabletop-mapas-escolha img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+.tabletop-mapas .visor-area { height: min(70vh, 640px); }
