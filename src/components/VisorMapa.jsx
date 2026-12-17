@@ -4,31 +4,77 @@ const MIN = 1
 const MAX = 8
 
 // Mostra uma imagem de mapa com zoom (roda do mouse, pinça, botões) e arraste.
-export default function VisorMapa({ src, alt }) {
+// A posição é guardada em frações do tamanho da imagem ({ escala, nx, ny }),
+// então a mesma vista serve para telas de tamanhos diferentes.
+// - vistaExterna: quando muda, o visor vai para essa vista (mapa compartilhado)
+// - onMover: chamado quando a pessoa mexe no mapa
+// - somenteLeitura: a pessoa só acompanha, não mexe
+export default function VisorMapa({ src, alt, vistaExterna, onMover, somenteLeitura = false, aviso }) {
   const caixa = useRef(null)
-  const [vista, setVista] = useState({ escala: 1, x: 0, y: 0 })
+  const imagem = useRef(null)
+  const [vista, setVista] = useState({ escala: 1, nx: 0, ny: 0 })
+  const [tam, setTam] = useState({ cw: 0, ch: 0, iw: 0, ih: 0 })
+  const tamRef = useRef(tam)
   const ponteiros = useRef(new Map())
   const pinca = useRef(null)
+  const local = useRef(false)
+  const leitura = useRef(somenteLeitura)
   const [telaCheia, setTelaCheia] = useState(false)
+  tamRef.current = tam
+  leitura.current = somenteLeitura
+
+  // mede a caixa e a imagem (sem o zoom)
+  useEffect(() => {
+    const medir = () => {
+      const c = caixa.current, i = imagem.current
+      if (!c || !i) return
+      setTam({ cw: c.clientWidth, ch: c.clientHeight, iw: i.offsetWidth, ih: i.offsetHeight })
+    }
+    medir()
+    const ro = new ResizeObserver(medir)
+    if (caixa.current) ro.observe(caixa.current)
+    if (imagem.current) ro.observe(imagem.current)
+    return () => ro.disconnect()
+  }, [])
 
   // impede que o mapa saia totalmente da área visível
   const limitar = useCallback((v) => {
-    const el = caixa.current
-    if (!el) return v
-    const { width, height } = el.getBoundingClientRect()
-    const maxX = (width * (v.escala - 1)) / 2
-    const maxY = (height * (v.escala - 1)) / 2
-    return { escala: v.escala, x: Math.max(-maxX, Math.min(maxX, v.x)), y: Math.max(-maxY, Math.min(maxY, v.y)) }
+    const { cw, ch, iw, ih } = tamRef.current
+    if (!iw || !ih) return v
+    const maxX = (cw * (v.escala - 1)) / 2 / iw
+    const maxY = (ch * (v.escala - 1)) / 2 / ih
+    return { escala: v.escala, nx: Math.max(-maxX, Math.min(maxX, v.nx)), ny: Math.max(-maxY, Math.min(maxY, v.ny)) }
   }, [])
 
-  // zoom mantendo fixo o ponto (px, py), medido a partir do centro da caixa
+  const mudar = useCallback((fn) => {
+    if (leitura.current) return
+    local.current = true
+    setVista((v) => limitar(fn(v)))
+  }, [limitar])
+
+  // zoom mantendo fixo o ponto (px, py), medido em pixels a partir do centro da caixa
   const zoomEm = useCallback((fator, px = 0, py = 0) => {
-    setVista((v) => {
+    mudar((v) => {
+      const { iw, ih } = tamRef.current
       const escala = Math.max(MIN, Math.min(MAX, v.escala * fator))
       const k = escala / v.escala
-      return limitar({ escala, x: px - (px - v.x) * k, y: py - (py - v.y) * k })
+      const x = v.nx * iw, y = v.ny * ih
+      return { escala, nx: iw ? (px - (px - x) * k) / iw : 0, ny: ih ? (py - (py - y) * k) / ih : 0 }
     })
-  }, [limitar])
+  }, [mudar])
+
+  // avisa quem está de fora quando a própria pessoa mexeu
+  useEffect(() => {
+    if (!local.current) return
+    local.current = false
+    onMover?.(vista)
+  }, [vista]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // segue a vista que veio de fora
+  useEffect(() => {
+    if (!vistaExterna) return
+    setVista({ escala: vistaExterna.escala || 1, nx: vistaExterna.nx || 0, ny: vistaExterna.ny || 0 })
+  }, [vistaExterna])
 
   const pontoRelativo = (e) => {
     const r = caixa.current.getBoundingClientRect()
@@ -39,6 +85,7 @@ export default function VisorMapa({ src, alt }) {
     const el = caixa.current
     if (!el) return
     const roda = (e) => {
+      if (leitura.current) return
       e.preventDefault()
       const [px, py] = pontoRelativo(e)
       zoomEm(e.deltaY < 0 ? 1.15 : 1 / 1.15, px, py)
@@ -48,12 +95,13 @@ export default function VisorMapa({ src, alt }) {
   }, [zoomEm])
 
   useEffect(() => {
-    const aoMudar = () => { setTelaCheia(Boolean(document.fullscreenElement)); setVista({ escala: 1, x: 0, y: 0 }) }
+    const aoMudar = () => setTelaCheia(Boolean(document.fullscreenElement))
     document.addEventListener('fullscreenchange', aoMudar)
     return () => document.removeEventListener('fullscreenchange', aoMudar)
   }, [])
 
   function baixo(e) {
+    if (leitura.current) return
     caixa.current.setPointerCapture(e.pointerId)
     ponteiros.current.set(e.pointerId, [e.clientX, e.clientY])
     if (ponteiros.current.size === 2) {
@@ -77,7 +125,8 @@ export default function VisorMapa({ src, alt }) {
     } else {
       const dx = e.clientX - antes[0]
       const dy = e.clientY - antes[1]
-      setVista((v) => limitar({ ...v, x: v.x + dx, y: v.y + dy }))
+      const { iw, ih } = tamRef.current
+      if (iw && ih) mudar((v) => ({ ...v, nx: v.nx + dx / iw, ny: v.ny + dy / ih }))
     }
   }
 
@@ -92,28 +141,34 @@ export default function VisorMapa({ src, alt }) {
     else document.exitFullscreen?.()
   }
 
+  const x = vista.nx * tam.iw, y = vista.ny * tam.ih
   return (
-    <div className={`visor-mapa ${telaCheia ? 'cheio' : ''}`}>
+    <div className={`visor-mapa ${telaCheia ? 'cheio' : ''} ${somenteLeitura ? 'seguindo' : ''}`}>
       <div
         ref={caixa}
-        className={`visor-area ${vista.escala > 1 ? 'arrastavel' : ''}`}
+        className={`visor-area ${vista.escala > 1 && !somenteLeitura ? 'arrastavel' : ''}`}
         onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
-        onDoubleClick={(e) => { const [px, py] = pontoRelativo(e); zoomEm(2, px, py) }}
+        onDoubleClick={(e) => { if (leitura.current) return; const [px, py] = pontoRelativo(e); zoomEm(2, px, py) }}
       >
         <img
-          src={src} alt={alt} draggable="false"
-          style={{ transform: `translate(${vista.x}px, ${vista.y}px) scale(${vista.escala})` }}
+          ref={imagem} src={src} alt={alt} draggable="false"
+          onLoad={() => { const c = caixa.current, i = imagem.current; if (c && i) setTam({ cw: c.clientWidth, ch: c.clientHeight, iw: i.offsetWidth, ih: i.offsetHeight }) }}
+          style={{ transform: `translate(${x}px, ${y}px) scale(${vista.escala})` }}
         />
       </div>
       <div className="visor-controles">
-        <button onClick={() => zoomEm(1.4)} aria-label="Aproximar">+</button>
-        <button onClick={() => zoomEm(1 / 1.4)} aria-label="Afastar">−</button>
-        <button onClick={() => setVista({ escala: 1, x: 0, y: 0 })} aria-label="Ver o mapa inteiro" title="Ver inteiro">⤢</button>
+        {!somenteLeitura && (
+          <>
+            <button onClick={() => zoomEm(1.4)} aria-label="Aproximar">+</button>
+            <button onClick={() => zoomEm(1 / 1.4)} aria-label="Afastar">−</button>
+            <button onClick={() => mudar(() => ({ escala: 1, nx: 0, ny: 0 }))} aria-label="Ver o mapa inteiro" title="Ver inteiro">⤢</button>
+          </>
+        )}
         {document.fullscreenEnabled && (
           <button onClick={alternarTelaCheia} aria-label={telaCheia ? 'Sair da tela cheia' : 'Tela cheia'} title="Tela cheia">⛶</button>
         )}
       </div>
-      <span className="visor-dica">Role ou use a pinça para aproximar · arraste para mover</span>
+      <span className="visor-dica">{aviso || 'Role ou use a pinça para aproximar · arraste para mover'}</span>
     </div>
   )
 }

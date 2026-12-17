@@ -1068,3 +1068,11 @@ li.atual .trilha-fx-texto strong { color: var(--brilho); font-weight: 800; }
 .dados-baixo .dados-lateral { position: static; min-width: 0; }
 .dados-baixo .dados-lateral .cartao-lateral:last-child { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .dados-baixo .historico { flex: 1; max-height: 560px; }
+
+/* mapa compartilhado */
+.tabletop-mapa-novo { display: flex; align-items: center; padding: 6px 14px; border-radius: 999px; border: 1px dashed var(--borda);
+  color: var(--texto-suave); font-weight: 700; font-size: .85rem; text-decoration: none; }
+.tabletop-mapa-novo:hover { color: var(--texto-forte); border-color: var(--brilho); }
+.tabletop-mapa-nome { margin: 0; text-align: center; font-weight: 700; color: var(--texto-forte); }
+.visor-mapa.seguindo .visor-area img { transition: transform .12s linear; }
+.visor-mapa.seguindo .visor-area { cursor: default; touch-action: auto; }
