@@ -101,7 +101,7 @@ export default function TrilhaSonora({ admin, userId }) {
       vigiaCarga.current = setTimeout(() => {
         if (listaCarregada.current !== est.list_id) return
         if (!(p.getPlaylist?.()?.length > 0)) {
-          setErro(`A playlist "${est.playlist_nome || 'escolhida'}" não carregou. O link pode estar incompleto, ou a playlist é privada. Confira no YouTube Music e salve de novo com o link completo.`)
+          setErro(`A playlist "${est.playlist_nome || 'escolhida'}" não carregou. Ela pode estar como privada, ou as músicas dela podem não ter permissão para tocar fora do YouTube Music. Confira se a playlist está Pública ou Não listada.`)
         }
       }, 12000)
       if (!est.tocando) setTimeout(() => { if (!estadoRef.current?.tocando) p.pauseVideo() }, 1200)
