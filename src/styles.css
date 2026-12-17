@@ -1221,3 +1221,18 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 
 .ceu-amor-frase { bottom: 34px; font-size: clamp(1.2rem, 2.6vw, 1.9rem); }
 .ceu-amor::after { height: 20%; }
+
+/* estrelas por cima de tudo, com os textos flutuando sobre elas */
+.ceu-amor::after { display: none; }
+.ceu-amor-desde { position: absolute; z-index: 3; top: 24px; left: 0; right: 0; margin: 0; justify-content: center;
+  display: flex; align-items: center; gap: 8px; text-shadow: 0 0 14px var(--fundo), 0 0 4px var(--fundo); }
+.ceu-amor-frase { z-index: 3; text-shadow: 0 0 18px var(--fundo), 0 0 6px var(--fundo), 0 2px 2px var(--fundo); }
+.estrela-amor { transition-property: left, top; transition-timing-function: cubic-bezier(.45, .05, .25, 1); }
+.estrela-amor.na-constelacao { z-index: 2; animation-duration: 3s !important; }
+.estrela-amor.na-constelacao svg { filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 12px currentColor); }
+.constelacao-linhas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;
+  opacity: 0; transition: opacity 1.2s ease; }
+.constelacao-linhas.visivel { opacity: 1; }
+.constelacao-linhas polyline { fill: none; stroke: color-mix(in srgb, var(--mist) 45%, transparent); stroke-width: 1.3;
+  stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+[data-tema='claro'] .constelacao-linhas polyline { stroke: color-mix(in srgb, var(--plum) 40%, transparent); }
