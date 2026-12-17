@@ -7,6 +7,7 @@ Site do universo de RPG **Neveris**: a Terra que conhecemos, transformada pela m
 - **Bestiário**: personagens, criaturas e entidades do mundo
 - **Crônicas**: histórias, rascunhos, ideias e diários de sessão
 - **Mapas**: mapas do universo, com zoom e arraste
+- **Dados**: rolador de dados (d4 a d100, vantagem/desvantagem, fórmulas como 4d6kh3, histórico)
 - **Painel** (só admins): criar e editar tudo, subir imagens, marcar como público ou privado
 
 Feito com React + Vite e Supabase (banco, login e imagens). Modo claro e escuro.
