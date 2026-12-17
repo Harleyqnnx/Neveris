@@ -16,7 +16,7 @@ const TEXTOS = {
     vazio: 'Nenhum Escolhido revelado ainda.',
     tipos: ['escolhido', 'personagem'],
     novos: [['escolhido', '+ Adicionar Escolhido'], ['personagem', '+ Adicionar personagem']],
-    busca: 'Buscar por nome, tag, espécie, academia…',
+    busca: 'Buscar por nome, tag, academia, jogador…',
     ordens: ['alfabetica', 'recentes', 'historias', 'tags'],
   },
   bestiario: {
@@ -26,7 +26,7 @@ const TEXTOS = {
     vazio: 'O bestiário ainda está vazio.',
     tipos: ['criatura', 'entidade'],
     novos: [['criatura', '+ Adicionar criatura'], ['entidade', '+ Adicionar entidade']],
-    busca: 'Buscar por nome, espécie…',
+    busca: 'Buscar por nome ou resumo…',
     ordens: ['alfabetica', 'recentes', 'historias', 'tipo'],
   },
 }
@@ -63,7 +63,7 @@ export default function ListaPersonagens({ tipo }) {
     return todos.filter((p) =>
       (filtro === 'todos' || p.tipo === filtro) &&
       (!tagAtiva || p.tags.some((tg) => tg.id === tagAtiva)) &&
-      (!termo || [p.nome, p.epiteto, p.especie, p.academia, p.jogador, ...p.tags.map((tg) => tg.nome)].some((v) => semAcento(v).includes(termo))))
+      (!termo || [p.nome, p.epiteto, p.resumo, p.academia, p.jogador, ...p.tags.map((tg) => tg.nome)].some((v) => semAcento(v).includes(termo))))
   }, [todos, filtro, tagAtiva, busca])
 
   const ordemValida = t.ordens.includes(ordem) ? ordem : 'alfabetica'

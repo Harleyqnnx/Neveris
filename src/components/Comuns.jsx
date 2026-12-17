@@ -20,7 +20,7 @@ export function CartaoPersonagem({ p, mostrarPrivado }) {
   const escolhido = p.tipo === 'escolhido'
   const subtitulo = escolhido
     ? [p.jogador && `Jogado por ${p.jogador}`, p.academia].filter(Boolean).join(' · ')
-    : [p.especie, p.academia].filter(Boolean).join(' · ')
+    : [p.academia].filter(Boolean).join(' · ')
   return (
     <Link to={`/personagem/${p.slug}`} className={`cartao ${escolhido ? 'escolhido' : ''}`}>
       <div className="cartao-imagem">

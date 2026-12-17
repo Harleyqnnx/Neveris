@@ -14,7 +14,7 @@ export default function Perfil() {
 
   const { dados, carregando } = useConsulta((sb) =>
     sb.from('personagens')
-      .select('*, cronica_personagens(cronicas(id, titulo, slug, categoria, publico)), tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(id, nome, slug, tipo)), portadores:personagem_tags!personagem_tags_tag_id_fkey(p:personagens!personagem_tags_personagem_id_fkey(id, nome, slug, tipo, imagem_url, epiteto, jogador, academia, especie, publico))')
+      .select('*, cronica_personagens(cronicas(id, titulo, slug, categoria, publico)), tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(id, nome, slug, tipo)), portadores:personagem_tags!personagem_tags_tag_id_fkey(p:personagens!personagem_tags_personagem_id_fkey(id, nome, slug, tipo, imagem_url, epiteto, jogador, academia, publico))')
       .eq('slug', slug).maybeSingle(), [slug, admin])
 
   if (carregando) return <Carregando />
@@ -24,7 +24,6 @@ export default function Perfil() {
   const ficha = [
     ['Tipo', p.tipo === 'escolhido' ? null : TIPOS[p.tipo]],
     ['Jogador', p.jogador],
-    ['Espécie', p.especie],
     ['Academia', p.academia],
     ['Origem', p.origem],
     ['Afiliação', p.afiliacao],

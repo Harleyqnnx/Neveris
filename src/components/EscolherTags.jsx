@@ -25,7 +25,7 @@ export default function EscolherTags({ opcoes, marcadas, onMudar }) {
   const lista = useMemo(() => {
     const t = semAcento(busca.trim())
     if (!t) return opcoes
-    return opcoes.filter((o) => [o.nome, o.resumo, o.epiteto, o.especie, ROTULO[o.tipo]].some((v) => semAcento(v).includes(t)))
+    return opcoes.filter((o) => [o.nome, o.resumo, o.epiteto, ROTULO[o.tipo]].some((v) => semAcento(v).includes(t)))
   }, [opcoes, busca])
 
   const alternar = (id) => onMudar(marcadas.includes(id) ? marcadas.filter((x) => x !== id) : [...marcadas, id])

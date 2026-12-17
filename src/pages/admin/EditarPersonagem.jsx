@@ -29,7 +29,7 @@ export default function EditarPersonagem() {
   const inputGaleria = useRef()
 
   useEffect(() => {
-    supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto, especie').in('tipo', ['criatura', 'entidade']).order('nome')
+    supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').in('tipo', ['criatura', 'entidade']).order('nome')
       .then(({ data }) => setOpcoesTag(data || []))
     if (!novo) supabase.from('personagem_tags').select('tag_id').eq('personagem_id', id).then(({ data }) => setTags((data || []).map((x) => x.tag_id)))
   }, [id, novo])
@@ -204,7 +204,6 @@ export default function EditarPersonagem() {
               </div>
             )}
             <div className="linha-campos">
-              <div className="campo"><label htmlFor="especie">Espécie</label><input id="especie" value={p.especie} onChange={mudar('especie')} /></div>
               <div className="campo"><label htmlFor="academia">Academia</label><input id="academia" value={p.academia} onChange={mudar('academia')} /></div>
               <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="Cidade, país…" value={p.origem} onChange={mudar('origem')} /></div>
               <div className="campo"><label htmlFor="afiliacao">Afiliação</label><input id="afiliacao" value={p.afiliacao} onChange={mudar('afiliacao')} /></div>
