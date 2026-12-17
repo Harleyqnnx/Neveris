@@ -14,6 +14,9 @@ export default function VisorMapa({ src, alt, vistaExterna, onMover, somenteLeit
   const imagem = useRef(null)
   const [vista, setVista] = useState({ escala: 1, nx: 0, ny: 0 })
   const [tam, setTam] = useState({ cw: 0, ch: 0, iw: 0, ih: 0 })
+  const [natural, setNatural] = useState(null) // tamanho original da imagem
+  const naturalRef = useRef(null)
+  naturalRef.current = natural
   const tamRef = useRef(tam)
   const ponteiros = useRef(new Map())
   const pinca = useRef(null)
@@ -23,19 +26,22 @@ export default function VisorMapa({ src, alt, vistaExterna, onMover, somenteLeit
   tamRef.current = tam
   leitura.current = somenteLeitura
 
-  // mede a caixa e a imagem (sem o zoom)
+  // mede a caixa e o tamanho em que a imagem inteira aparece dentro dela (sem o zoom)
+  const medir = useCallback(() => {
+    const c = caixa.current, n = naturalRef.current
+    if (!c) return
+    const cw = c.clientWidth, ch = c.clientHeight
+    if (!n) { setTam({ cw, ch, iw: cw, ih: ch }); return }
+    const k = Math.min(cw / n.w, ch / n.h)
+    setTam({ cw, ch, iw: n.w * k, ih: n.h * k })
+  }, [])
   useEffect(() => {
-    const medir = () => {
-      const c = caixa.current, i = imagem.current
-      if (!c || !i) return
-      setTam({ cw: c.clientWidth, ch: c.clientHeight, iw: i.offsetWidth, ih: i.offsetHeight })
-    }
     medir()
     const ro = new ResizeObserver(medir)
     if (caixa.current) ro.observe(caixa.current)
-    if (imagem.current) ro.observe(imagem.current)
     return () => ro.disconnect()
-  }, [])
+  }, [medir])
+  useEffect(() => { medir() }, [natural, medir])
 
   // impede que o mapa saia totalmente da área visível
   const limitar = useCallback((v) => {
@@ -147,12 +153,13 @@ export default function VisorMapa({ src, alt, vistaExterna, onMover, somenteLeit
       <div
         ref={caixa}
         className={`visor-area ${vista.escala > 1 && !somenteLeitura ? 'arrastavel' : ''}`}
+        style={natural && !telaCheia ? { aspectRatio: `${natural.w} / ${natural.h}` } : undefined}
         onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
         onDoubleClick={(e) => { if (leitura.current) return; const [px, py] = pontoRelativo(e); zoomEm(2, px, py) }}
       >
         <img
           ref={imagem} src={src} alt={alt} draggable="false"
-          onLoad={() => { const c = caixa.current, i = imagem.current; if (c && i) setTam({ cw: c.clientWidth, ch: c.clientHeight, iw: i.offsetWidth, ih: i.offsetHeight }) }}
+          onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth || 1, h: e.currentTarget.naturalHeight || 1 })}
           style={{ transform: `translate(${x}px, ${y}px) scale(${vista.escala})` }}
         />
       </div>
