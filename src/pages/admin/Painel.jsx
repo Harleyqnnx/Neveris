@@ -19,11 +19,11 @@ function TabelaPersonagens({ lista, escolhidos }) {
         <tbody>
           {lista.map((p) => (
             <tr key={p.id}>
-              <td>{p.imagem_url ? <img className="mini" src={p.imagem_url} alt="" /> : <div className="mini" />}</td>
-              <td><strong>{p.nome}</strong></td>
-              <td>{escolhidos ? (p.jogador || '—') : TIPOS[p.tipo]}</td>
-              <td><Visibilidade publico={p.publico} /></td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <td className="col-img">{p.imagem_url ? <img className="mini" src={p.imagem_url} alt="" /> : <div className="mini" />}</td>
+              <td className="col-nome"><strong>{p.nome}</strong></td>
+              <td className="col-info">{escolhidos ? (p.jogador ? <><span className="so-celular-txt">Jogador: </span>{p.jogador}</> : '—') : TIPOS[p.tipo]}</td>
+              <td className="col-estado"><Visibilidade publico={p.publico} /></td>
+              <td className="col-acoes">
                 <Link to={`/personagem/${p.slug}`} className="botao pequeno secundario">Ver</Link>{' '}
                 <Link to={`/admin/personagem/${p.id}`} className="botao pequeno">Editar</Link>
               </td>
@@ -72,13 +72,15 @@ export default function Painel() {
         <button className="botao secundario" onClick={() => supabase.auth.signOut()}>Sair</button>
       </div>
 
-      <div className="abas" role="tablist">
-        {ABAS.map(([id, nome, n]) => (
-          <button key={id} role="tab" aria-selected={aba === id} className={`aba ${aba === id ? 'ativa' : ''}`} onClick={() => setAba(id)}>
-            {nome} {typeof n === 'number' && `(${n})`}
-          </button>
-        ))}
-        <Link to={NOVO[aba][0]} className="botao pequeno" style={{ marginLeft: 'auto', alignSelf: 'center', marginBottom: 6 }}>{NOVO[aba][1]}</Link>
+      <div className="painel-abas">
+        <div className="abas" role="tablist">
+          {ABAS.map(([id, nome, n]) => (
+            <button key={id} role="tab" aria-selected={aba === id} className={`aba ${aba === id ? 'ativa' : ''}`} onClick={() => setAba(id)}>
+              {nome} {typeof n === 'number' && <span className="aba-n">{n}</span>}
+            </button>
+          ))}
+        </div>
+        <Link to={NOVO[aba][0]} className="botao pequeno painel-novo">{NOVO[aba][1]}</Link>
       </div>
 
       {aba === 'mapas' && (mapas.carregando ? <Carregando /> :
@@ -89,11 +91,11 @@ export default function Painel() {
               <tbody>
                 {mapas.dados.map((m) => (
                   <tr key={m.id}>
-                    <td>{m.imagem_url ? <img className="mini" src={m.imagem_url} alt="" /> : <div className="mini" />}</td>
-                    <td><strong>{m.titulo}</strong></td>
-                    <td>{m.regiao || '—'}</td>
-                    <td><Visibilidade publico={m.publico} /></td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td className="col-img">{m.imagem_url ? <img className="mini" src={m.imagem_url} alt="" /> : <div className="mini" />}</td>
+                    <td className="col-nome"><strong>{m.titulo}</strong></td>
+                    <td className="col-info">{m.regiao || '—'}</td>
+                    <td className="col-estado"><Visibilidade publico={m.publico} /></td>
+                    <td className="col-acoes">
                       <Link to={`/mapas/${m.slug}`} className="botao pequeno secundario">Ver</Link>{' '}
                       <Link to={`/admin/mapa/${m.id}`} className="botao pequeno">Editar</Link>
                     </td>
@@ -119,11 +121,11 @@ export default function Painel() {
               <tbody>
                 {cronicas.dados.map((c) => (
                   <tr key={c.id}>
-                    <td><strong>{c.titulo}</strong></td>
-                    <td>{CATEGORIAS[c.categoria]}</td>
-                    <td>{formatarData(c.created_at)}</td>
-                    <td><Visibilidade publico={c.publico} feminino /></td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td className="col-nome"><strong>{c.titulo}</strong></td>
+                    <td className="col-info">{CATEGORIAS[c.categoria]}</td>
+                    <td className="col-data">{formatarData(c.created_at)}</td>
+                    <td className="col-estado"><Visibilidade publico={c.publico} feminino /></td>
+                    <td className="col-acoes">
                       <Link to={`/cronicas/${c.slug}`} className="botao pequeno secundario">Ler</Link>{' '}
                       <Link to={`/admin/cronica/${c.id}`} className="botao pequeno">Editar</Link>
                     </td>
