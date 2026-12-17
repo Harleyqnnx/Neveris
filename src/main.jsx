@@ -1,0 +1,43 @@
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import { HashRouter, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './lib/auth'
+import Layout from './components/Layout'
+import Inicio from './pages/Inicio'
+import ListaPersonagens from './pages/ListaPersonagens'
+import Perfil from './pages/Perfil'
+import Cronicas from './pages/Cronicas'
+import Leitura from './pages/Leitura'
+import Entrar from './pages/Entrar'
+import Painel from './pages/admin/Painel'
+import EditarPersonagem from './pages/admin/EditarPersonagem'
+import EditarCronica from './pages/admin/EditarCronica'
+import { RotaAdmin } from './pages/admin/RotaAdmin'
+import NaoEncontrado from './pages/NaoEncontrado'
+import './styles.css'
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <AuthProvider>
+      <HashRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/" element={<Inicio />} />
+            <Route path="/escolhidos" element={<ListaPersonagens tipo="escolhido" />} />
+            <Route path="/galeria" element={<ListaPersonagens tipo="galeria" />} />
+            <Route path="/personagem/:slug" element={<Perfil />} />
+            <Route path="/cronicas" element={<Cronicas />} />
+            <Route path="/cronicas/:slug" element={<Leitura />} />
+            <Route path="/entrar" element={<Entrar />} />
+            <Route element={<RotaAdmin />}>
+              <Route path="/admin" element={<Painel />} />
+              <Route path="/admin/personagem/:id" element={<EditarPersonagem />} />
+              <Route path="/admin/cronica/:id" element={<EditarCronica />} />
+            </Route>
+            <Route path="*" element={<NaoEncontrado />} />
+          </Route>
+        </Routes>
+      </HashRouter>
+    </AuthProvider>
+  </React.StrictMode>
+)

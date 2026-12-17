@@ -1,0 +1,39 @@
+import { Link } from 'react-router-dom'
+import { Estrela } from './Icones'
+import { TIPOS } from '../lib/dados'
+
+export function Carregando() {
+  return <div className="carregando" role="status" aria-label="Carregando"><Estrela tamanho={40} /></div>
+}
+
+export function Vazio({ titulo, children }) {
+  return (
+    <div className="vazio">
+      <Estrela tamanho={32} />
+      <h3>{titulo}</h3>
+      {children && <p style={{ margin: 0 }}>{children}</p>}
+    </div>
+  )
+}
+
+export function CartaoPersonagem({ p, mostrarPrivado }) {
+  const escolhido = p.tipo === 'escolhido'
+  const subtitulo = escolhido
+    ? [p.jogador && `Jogado por ${p.jogador}`, p.academia].filter(Boolean).join(' · ')
+    : [p.especie, p.academia].filter(Boolean).join(' · ')
+  return (
+    <Link to={`/personagem/${p.slug}`} className={`cartao ${escolhido ? 'escolhido' : ''}`}>
+      <div className="cartao-imagem">
+        {!escolhido && <span className="selo">{TIPOS[p.tipo] || p.tipo}</span>}
+        {mostrarPrivado && !p.publico && <span className="selo privado">Privado</span>}
+        {p.imagem_url
+          ? <img src={p.imagem_url} alt={p.nome} loading="lazy" />
+          : <div className="sem-imagem"><Estrela tamanho={48} /></div>}
+      </div>
+      <div className="cartao-corpo">
+        <h3>{p.nome}</h3>
+        <p>{p.epiteto || subtitulo || '\u00a0'}</p>
+      </div>
+    </Link>
+  )
+}
