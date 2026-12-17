@@ -212,7 +212,8 @@ export default function Celular() {
   }, [carregarConversas, config.historiaId])
 
   const marcarVisto = useCallback(async (conversaId, lado) => {
-    await supabase.from('conversas').update({ [lado === 'mestre' ? 'visto_mestre_em' : 'visto_jogador_em']: new Date().toISOString() }).eq('id', conversaId)
+    // invoker: as regras de acesso (só admins) continuam valendo
+    await supabase.rpc('marcar_visto', { p_conversa: conversaId, p_lado: lado })
   }, [])
 
   // tempo real
@@ -384,6 +385,16 @@ export default function Celular() {
   for (const c of conversas) naoLidasPorPersonagem[c.contato_id] = (naoLidasPorPersonagem[c.contato_id] || 0) + (naoLidas[c.id]?.mestre || 0)
 
   const naoLidasOutros = Object.entries(naoLidasPorPersonagem).reduce((s, [id, n]) => s + (id !== eu?.id ? n : 0), 0)
+
+  // conversa aberta com os horários de leitura mais recentes (a lista é atualizada em tempo real)
+  const conversaAtual = aberta?.conversa ? (conversas.find((c) => c.id === aberta.conversa.id) || aberta.conversa) : null
+  // minha mensagem foi lida se o outro lado abriu a conversa depois dela
+  const lida = (m) => {
+    if (!conversaAtual) return false
+    const vistoOutro = mestre ? conversaAtual.visto_jogador_em : conversaAtual.visto_mestre_em
+    return Boolean(vistoOutro) && vistoOutro >= m.created_at
+  }
+  const fotosConversa = mensagens.filter((m) => m.imagem_url && !m.apagada).slice().reverse()
 
   const minhaMensagem = (m) => (mestre ? m.lado === 'contato' : m.lado === 'jogador')
   const outro = aberta ? (mestre ? aberta.remetente : aberta.contato) : null
@@ -582,7 +593,14 @@ export default function Celular() {
                                 {m.texto && <span>{m.texto}</span>}
                               </>
                             )}
-                            <small>{new Date(m.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small>
+                            <small className="bolha-meta">
+                              {new Date(m.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                              {minhaMensagem(m) && !m.apagada && (
+                                lida(m)
+                                  ? <span className="visto lido" title="Lida" aria-label="Lida">✓✓</span>
+                                  : <span className="visto" title="Enviada" aria-label="Enviada">✓</span>
+                              )}
+                            </small>
                           </div>
                           {selecionada === m.id && (
                             <div className="bolha-acoes">
@@ -633,6 +651,23 @@ export default function Celular() {
                         {mestre && apelidos[outro.id] && <small>{outro.nome}</small>}
                         {outro.epiteto && <p className="perfil-cel-recado">{outro.epiteto}</p>}
                         <small>{outro.tipo === 'escolhido' ? 'Escolhido' : 'Personagem'} · {historia.titulo}</small>
+
+                        <div className="galeria-cel">
+                          <span className="rotulo-mini">Fotos da conversa {fotosConversa.length > 0 && `(${fotosConversa.length})`}</span>
+                          {fotosConversa.length === 0 ? (
+                            <small>Nenhuma foto nesta conversa ainda.</small>
+                          ) : (
+                            <div className="galeria-cel-grade">
+                              {fotosConversa.map((m) => (
+                                <button key={m.id} onClick={() => setFotoVer({ url: m.imagem_url, titulo: minhaMensagem(m) ? 'Você' : nomeChat(outro) })}
+                                  aria-label={`Abrir foto de ${new Date(m.created_at).toLocaleDateString('pt-BR')}`}>
+                                  <img src={m.imagem_url} alt="" loading="lazy" />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
                         {outro.slug && (
                           <div className="perfil-cel-opcoes">
                             <a href={`#/personagem/${outro.slug}`} target="_blank" rel="noreferrer">Ver ficha completa</a>
