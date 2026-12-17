@@ -768,3 +768,13 @@ p { margin: 0 0 1em; }
 .perfil-cel-opcoes button:last-child { border-bottom: 0; }
 .perfil-cel-opcoes button:hover { background: var(--superficie-2); }
 .perfil-cel-opcoes button.sair { color: var(--destaque); }
+
+/* Mestre: lista "Responder como" dentro do perfil e aviso na foto */
+.foto-perfil { position: relative; }
+.foto-aviso { position: absolute; top: -4px; right: -6px; box-shadow: 0 0 0 2px var(--fundo); }
+.perfil-cel-personas { width: 100%; margin-top: 16px; padding: 14px 10px 10px; border-radius: 18px; background: var(--superficie);
+  border: 1px solid var(--borda); display: flex; flex-direction: column; gap: 4px; }
+.perfil-cel-personas .persona { text-align: left; }
+.perfil-cel-personas .persona-nome small { color: var(--texto-suave); font-weight: 500; font-size: .75rem; }
+/* nada no perfil encolhe: a tela rola em vez de cortar os botões */
+.perfil-cel-corpo > * { flex-shrink: 0; }
