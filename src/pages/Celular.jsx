@@ -27,11 +27,15 @@ function Avatar({ p, tamanho = 44 }) {
     : <span className="cel-avatar cel-letra" style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.42 }}>{texto[0]?.toUpperCase()}</span>
 }
 
-function Relogio() {
-  const [agora, setAgora] = useState(new Date())
-  useEffect(() => { const t = setInterval(() => setAgora(new Date()), 15000); return () => clearInterval(t) }, [])
-  return <span>{agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+function Relogio({ ajusteSeg = 0 }) {
+  const [agora, setAgora] = useState(Date.now())
+  useEffect(() => { setAgora(Date.now()); const t = setInterval(() => setAgora(Date.now()), 5000); return () => clearInterval(t) }, [ajusteSeg])
+  return <span>{new Date(agora + ajusteSeg * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
 }
+
+// hora que a mensagem mostra (a do jogo, se o mestre mudou o relógio)
+const quando = (m) => m.data_exibida || m.created_at
+const doisDigitos = (n) => String(n).padStart(2, '0')
 
 // ---------- Tela de entrada: lado → história → personagem ----------
 function Entrada({ config, setConfig, historias }) {
@@ -142,6 +146,9 @@ export default function Celular() {
   const [perfilOutro, setPerfilOutro] = useState(false) // perfil de quem está do outro lado
   const [fotoPendente, setFotoPendente] = useState(null) // { arquivo, previa } antes de enviar
   const inputFoto = useRef(null)
+  const [relogioAberto, setRelogioAberto] = useState(false)
+  const [relogioForm, setRelogioForm] = useState({ modo: 'real', data: '', hora: '' })
+  const [salvandoRelogio, setSalvandoRelogio] = useState(false)
   const fim = useRef(null)
   const abertaRef = useRef(null)
   abertaRef.current = aberta
@@ -183,7 +190,7 @@ export default function Celular() {
     supabase.from('celular_perfis').select('personagem_id, apelido').eq('cronica_id', c.historiaId)
       .then(({ data: ps }) => setApelidos(Object.fromEntries((ps || []).map((x) => [x.personagem_id, x.apelido]))))
     const { data, error } = await supabase.from('conversas')
-      .select('*, mensagens(texto, lado, created_at, imagem_url, apagada)')
+      .select('*, mensagens(texto, lado, created_at, data_exibida, imagem_url, apagada)')
       .eq('cronica_id', c.historiaId)
       .order('ultima_em', { ascending: false })
       .order('created_at', { referencedTable: 'mensagens', ascending: false })
@@ -268,7 +275,7 @@ export default function Celular() {
     setErro(''); setTexto('')
     setAberta({ contato, conversa, remetente })
     setMensagens([])
-    setSelecionada(null); setPerfilOutro(false); setFotoVer(null); descartarFoto()
+    setSelecionada(null); setPerfilOutro(false); setFotoVer(null); setRelogioAberto(false); descartarFoto()
     if (conversa) {
       const { data } = await supabase.from('mensagens').select('*').eq('conversa_id', conversa.id).order('created_at')
       setMensagens(data || [])
@@ -292,23 +299,53 @@ export default function Celular() {
     setFotoPendente((f) => { if (f) URL.revokeObjectURL(f.previa); return null })
   }
 
+  // cria a conversa no banco se ela ainda não existir
+  async function garantirConversa() {
+    if (aberta.conversa) return aberta.conversa
+    const { data, error } = await supabase.from('conversas').insert({
+      cronica_id: historia.id,
+      contato_id: aberta.contato.id,
+      remetente_personagem_id: aberta.remetente.id,
+      remetente_nome: aberta.remetente.nome,
+    }).select('*').single()
+    if (error) { setErro(error.message); return null }
+    setAberta((a) => ({ ...a, conversa: data }))
+    return data
+  }
+
+  function abrirRelogio() {
+    const ajuste = conversaAtual?.relogio_modo === 'personalizado' ? conversaAtual.relogio_ajuste_seg || 0 : 0
+    const d = new Date(Date.now() + ajuste * 1000)
+    setRelogioForm({
+      modo: conversaAtual?.relogio_modo || 'real',
+      data: `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`,
+      hora: `${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`,
+    })
+    setRelogioAberto(true)
+  }
+
+  async function salvarRelogio(e) {
+    e.preventDefault()
+    setSalvandoRelogio(true); setErro('')
+    const conversa = await garantirConversa()
+    if (!conversa) { setSalvandoRelogio(false); return }
+    const params = relogioForm.modo === 'real'
+      ? { p_conversa: conversa.id, p_modo: 'real' }
+      : { p_conversa: conversa.id, p_modo: 'personalizado', p_data: new Date(`${relogioForm.data}T${relogioForm.hora}`).toISOString() }
+    const { error } = await supabase.rpc('definir_relogio', params)
+    setSalvandoRelogio(false)
+    if (error) { setErro('Não foi possível mudar o relógio: ' + error.message); return }
+    setRelogioAberto(false)
+    carregarConversas()
+  }
+
   async function enviar(e) {
     e?.preventDefault()
     const t = texto.trim()
     if ((!t && !fotoPendente) || !aberta || enviando) return
     setEnviando(true); setErro('')
-    let conversa = aberta.conversa
-    if (!conversa) {
-      const { data, error } = await supabase.from('conversas').insert({
-        cronica_id: historia.id,
-        contato_id: aberta.contato.id,
-        remetente_personagem_id: aberta.remetente.id,
-        remetente_nome: aberta.remetente.nome,
-      }).select('*').single()
-      if (error) { setErro(error.message); setEnviando(false); return }
-      conversa = data
-      setAberta((a) => ({ ...a, conversa }))
-    }
+    const conversa = await garantirConversa()
+    if (!conversa) { setEnviando(false); return }
     let imagem_url = null
     if (fotoPendente) {
       try { imagem_url = await enviarImagem(fotoPendente.arquivo, 'celular') }
@@ -420,7 +457,7 @@ export default function Celular() {
           <div className="celular">
             <div className="celular-tela">
               <div className="celular-status">
-                <Relogio />
+                <Relogio ajusteSeg={aberta && conversaAtual?.relogio_modo === 'personalizado' ? conversaAtual.relogio_ajuste_seg || 0 : 0} />
                 <span className="celular-entalhe" />
                 <span className="celular-icones">●●●● 5G ▮</span>
               </div>
@@ -462,7 +499,7 @@ export default function Celular() {
                             <small className={ult?.apagada ? 'previa-apagada' : ''}>{ult ? `${ult.lado === meuLado ? 'Você: ' : ''}${ult.apagada ? 'Mensagem apagada' : ult.texto || 'Foto'}` : '—'}</small>
                           </span>
                           <span className="app-item-meta">
-                            {ult && <small>{hora(ult.created_at)}</small>}
+                            {ult && <small>{hora(quando(ult))}</small>}
                             {n > 0 && <span className="app-badge">{n}</span>}
                           </span>
                         </button>
@@ -566,6 +603,14 @@ export default function Celular() {
                         <small>{mestre ? `${apelidos[outro?.id] ? outro.nome + ' · ' : ''}você responde como ${nomeChat(eu)}` : 'toque para ver o perfil'}</small>
                       </span>
                     </button>
+                    {mestre && (
+                      <button className={`chat-relogio ${conversaAtual?.relogio_modo === 'personalizado' ? 'ativo' : ''}`} onClick={abrirRelogio}
+                        aria-label="Data e hora da conversa" title="Data e hora da conversa">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M5 4 2.5 6.5M19 4l2.5 2.5" />
+                        </svg>
+                      </button>
+                    )}
                     {aberta.conversa && <button className="chat-apagar" onClick={apagarConversa} aria-label="Apagar conversa" title="Apagar conversa">🗑</button>}
                   </div>
 
@@ -574,10 +619,10 @@ export default function Celular() {
                       <div className="app-vazio">{mestre ? `Escreva para ${nomeChat(aberta.remetente)} como ${nomeChat(eu)}.` : `Diga oi para ${nomeChat(aberta.contato)}.`}</div>
                     )}
                     {mensagens.map((m, i) => {
-                      const novoDia = i === 0 || new Date(m.created_at).toDateString() !== new Date(mensagens[i - 1].created_at).toDateString()
+                      const novoDia = i === 0 || new Date(quando(m)).toDateString() !== new Date(quando(mensagens[i - 1])).toDateString()
                       return (
                         <div key={m.id} style={{ display: 'contents' }}>
-                          {novoDia && <div className="chat-dia">{new Date(m.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</div>}
+                          {novoDia && <div className="chat-dia">{new Date(quando(m)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: new Date(quando(m)).getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined })}</div>}
                           <div
                             className={`bolha ${minhaMensagem(m) ? 'minha' : 'dele'} ${m.apagada ? 'apagada' : ''} ${m.imagem_url ? 'com-foto' : ''} ${selecionada === m.id ? 'selecionada' : ''}`}
                             onClick={() => { if (minhaMensagem(m) && !m.apagada) setSelecionada((x) => (x === m.id ? null : m.id)) }}
@@ -594,7 +639,7 @@ export default function Celular() {
                               </>
                             )}
                             <small className="bolha-meta">
-                              {new Date(m.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                              {new Date(quando(m)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                               {minhaMensagem(m) && !m.apagada && (
                                 lida(m)
                                   ? <span className="visto lido" title="Lida" aria-label="Lida">✓✓</span>
@@ -634,6 +679,33 @@ export default function Celular() {
                       onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }} />
                     <button disabled={(!texto.trim() && !fotoPendente) || enviando} aria-label="Enviar">➤</button>
                   </form>
+
+                  {relogioAberto && mestre && (
+                    <div className="app-folha" role="dialog" aria-label="Data e hora da conversa">
+                      <div className="app-folha-topo">
+                        <strong>Data e hora</strong>
+                        <button onClick={() => setRelogioAberto(false)} aria-label="Fechar">✕</button>
+                      </div>
+                      <form className="relogio-form" onSubmit={salvarRelogio}>
+                        <small className="app-folha-dica">Vale para as próximas mensagens desta conversa. As que já foram mandadas mantêm a hora delas.</small>
+                        <label className={`relogio-opcao ${relogioForm.modo === 'real' ? 'ativa' : ''}`}>
+                          <input type="radio" name="modo" checked={relogioForm.modo === 'real'} onChange={() => setRelogioForm((f) => ({ ...f, modo: 'real' }))} />
+                          <span><strong>Seguir data e hora atuais</strong><small>As mensagens usam a hora de agora, do mundo real.</small></span>
+                        </label>
+                        <label className={`relogio-opcao ${relogioForm.modo === 'personalizado' ? 'ativa' : ''}`}>
+                          <input type="radio" name="modo" checked={relogioForm.modo === 'personalizado'} onChange={() => setRelogioForm((f) => ({ ...f, modo: 'personalizado' }))} />
+                          <span><strong>Personalizar</strong><small>Você escolhe a data e a hora do jogo. O relógio continua andando a partir daí.</small></span>
+                        </label>
+                        {relogioForm.modo === 'personalizado' && (
+                          <div className="relogio-campos">
+                            <label>Data<input type="date" required value={relogioForm.data} onChange={(e) => setRelogioForm((f) => ({ ...f, data: e.target.value }))} /></label>
+                            <label>Hora<input type="time" required value={relogioForm.hora} onChange={(e) => setRelogioForm((f) => ({ ...f, hora: e.target.value }))} /></label>
+                          </div>
+                        )}
+                        <button className="botao" disabled={salvandoRelogio}>{salvandoRelogio ? 'Salvando…' : 'Salvar'}</button>
+                      </form>
+                    </div>
+                  )}
 
                   {perfilOutro && outro && (
                     <div className="app-folha perfil-cel" role="dialog" aria-label={`Perfil de ${nomeChat(outro)}`}>

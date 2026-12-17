@@ -839,3 +839,21 @@ p { margin: 0 0 1em; }
 .galeria-cel-grade button { padding: 0; border: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; cursor: zoom-in; background: var(--superficie-2); }
 .galeria-cel-grade img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
 .galeria-cel-grade button:hover img { transform: scale(1.06); }
+
+/* Relógio da conversa (mestre) */
+.chat-relogio { border: 0; background: none; cursor: pointer; color: var(--texto-suave); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; }
+.chat-relogio:hover { color: var(--texto-forte); background: var(--superficie-2); }
+.chat-relogio.ativo { color: var(--brilho); }
+.relogio-form { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 30px; }
+.relogio-form .app-folha-dica { padding: 0 6px 6px; }
+.relogio-opcao { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 16px; border: 1px solid var(--borda);
+  background: var(--superficie); cursor: pointer; text-align: left; }
+.relogio-opcao.ativa { border-color: var(--brilho); }
+.relogio-opcao input { margin-top: 3px; accent-color: var(--fae); }
+.relogio-opcao strong { display: block; color: var(--texto-forte); font-size: .92rem; }
+.relogio-opcao small { display: block; color: var(--texto-suave); font-size: .78rem; line-height: 1.4; margin-top: 2px; }
+.relogio-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.relogio-campos label { display: flex; flex-direction: column; gap: 4px; font-size: .72rem; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--texto-suave); }
+.relogio-campos input { padding: 10px; border-radius: 12px; border: 1px solid var(--borda); background: var(--fundo); font-size: .95rem; color-scheme: inherit; }
+.relogio-form .botao { margin-top: 6px; }
