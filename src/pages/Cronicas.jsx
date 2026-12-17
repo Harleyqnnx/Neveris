@@ -19,7 +19,8 @@ export default function Cronicas() {
       <header className="pagina-topo">
         <div className="sobretitulo"><Estrela tamanho={12} /> Escritos</div>
         <h1>Crônicas</h1>
-        <p>Histórias, lore, ideias e diários de sessão. O registro de tudo o que acontece em Neveris.</p>
+        <p>Histórias, rascunhos, ideias e diários de sessão. O registro de tudo o que acontece em Neveris.</p>
+        {admin && <Link to="/admin/cronica/novo" className="botao" style={{ marginTop: 24 }}>+ Nova crônica</Link>}
       </header>
 
       {(dados?.length || 0) > 0 && (

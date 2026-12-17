@@ -4,8 +4,8 @@ Site do universo de RPG **Neveris**: a Terra que conhecemos, transformada pela m
 
 - **Início**: entrada imersiva no universo
 - **Escolhidos**: os personagens criados pela mesa para jogar
-- **Galeria**: personagens, criaturas e entidades do mundo
-- **Crônicas**: histórias, lore, ideias e diários de sessão
+- **Bestiário**: personagens, criaturas e entidades do mundo
+- **Crônicas**: histórias, rascunhos, ideias e diários de sessão
 - **Painel** (só admins): criar e editar tudo, subir imagens, marcar como público ou privado
 
 Feito com React + Vite e Supabase (banco, login e imagens). Modo claro e escuro.

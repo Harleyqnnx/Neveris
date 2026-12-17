@@ -7,7 +7,7 @@ import { criarSlug, enviarImagem, supabase } from '../../lib/supabase'
 
 const VAZIO = {
   nome: '', slug: '', tipo: 'escolhido', epiteto: '', resumo: '', historia: '',
-  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '',
+  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '',
   imagem_url: '', imagens: [], publico: false, ordem: 0,
 }
 
@@ -196,6 +196,8 @@ export default function EditarPersonagem() {
               <div className="campo"><label htmlFor="afiliacao">Afiliação</label><input id="afiliacao" value={p.afiliacao} onChange={mudar('afiliacao')} /></div>
               <div className="campo"><label htmlFor="idade">Idade</label><input id="idade" value={p.idade} onChange={mudar('idade')} /></div>
               <div className="campo"><label htmlFor="pronomes">Pronomes</label><input id="pronomes" value={p.pronomes} onChange={mudar('pronomes')} /></div>
+              <div className="campo"><label htmlFor="genero">Gênero</label><input id="genero" value={p.genero} onChange={mudar('genero')} /></div>
+              <div className="campo"><label htmlFor="sexualidade">Sexualidade</label><input id="sexualidade" value={p.sexualidade} onChange={mudar('sexualidade')} /></div>
             </div>
             <div className="campo">
               <label htmlFor="resumo">Resumo</label>

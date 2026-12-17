@@ -17,7 +17,7 @@ export const TIPOS_PLURAL = {
 
 export const CATEGORIAS = {
   historia: 'História',
-  lore: 'Lore',
+  rascunho: 'Rascunho',
   ideia: 'Ideia',
   sessao: 'Diário de sessão',
 }

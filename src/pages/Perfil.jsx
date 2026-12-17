@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { Estrela } from '../components/Icones'
 import { Carregando, Vazio } from '../components/Comuns'
+import Vinculos from '../components/Vinculos'
 import { CATEGORIAS, TIPOS, useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
 
@@ -29,6 +30,8 @@ export default function Perfil() {
     ['Afiliação', p.afiliacao],
     ['Idade', p.idade],
     ['Pronomes', p.pronomes],
+    ['Gênero', p.genero],
+    ['Sexualidade', p.sexualidade],
   ].filter(([, v]) => v)
   const cronicas = (p.cronica_personagens || []).map((l) => l.cronicas).filter(Boolean)
   const voltar = p.tipo === 'escolhido' ? ['/escolhidos', 'Escolhidos'] : ['/bestiario', 'Bestiário']
@@ -80,6 +83,8 @@ export default function Perfil() {
               </div>
             </>
           )}
+
+          <Vinculos personagem={p} admin={admin} />
 
           {cronicas.length > 0 && (
             <div className="personagens-ligados">

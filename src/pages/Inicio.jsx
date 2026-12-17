@@ -66,7 +66,7 @@ export default function Inicio() {
             <Link to="/cronicas" className="pilar" style={{ textDecoration: 'none' }}>
               <div className="icone" style={{ background: 'var(--fae)' }}><Pena /></div>
               <h3>Crônicas</h3>
-              <p>Histórias, lore, ideias soltas e diários de sessão. Tudo o que já foi escrito sobre Neveris.</p>
+              <p>Histórias, rascunhos, ideias soltas e diários de sessão. Tudo o que já foi escrito sobre Neveris.</p>
             </Link>
           </div>
         </div>

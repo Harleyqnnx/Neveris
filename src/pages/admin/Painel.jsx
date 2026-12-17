@@ -5,13 +5,57 @@ import { CATEGORIAS, TIPOS, formatarData, useConsulta } from '../../lib/dados'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 
+function Visibilidade({ publico, feminino }) {
+  return <span className={`estado ${publico ? 'publico' : 'privado'}`}>
+    {publico ? (feminino ? 'Pública' : 'Público') : (feminino ? 'Privada' : 'Privado')}
+  </span>
+}
+
+function TabelaPersonagens({ lista, escolhidos }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table className="tabela">
+        <thead><tr><th></th><th>Nome</th><th>{escolhidos ? 'Jogador' : 'Categoria'}</th><th>Visibilidade</th><th></th></tr></thead>
+        <tbody>
+          {lista.map((p) => (
+            <tr key={p.id}>
+              <td>{p.imagem_url ? <img className="mini" src={p.imagem_url} alt="" /> : <div className="mini" />}</td>
+              <td><strong>{p.nome}</strong></td>
+              <td>{escolhidos ? (p.jogador || '—') : TIPOS[p.tipo]}</td>
+              <td><Visibilidade publico={p.publico} /></td>
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                <Link to={`/personagem/${p.slug}`} className="botao pequeno secundario">Ver</Link>{' '}
+                <Link to={`/admin/personagem/${p.id}`} className="botao pequeno">Editar</Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export default function Painel() {
   const { sessao } = useAuth()
-  const [aba, setAba] = useState('personagens')
+  const [aba, setAba] = useState('escolhidos')
   const personagens = useConsulta((sb) =>
-    sb.from('personagens').select('id, nome, slug, tipo, imagem_url, publico, jogador, updated_at').order('tipo').order('nome'))
+    sb.from('personagens').select('id, nome, slug, tipo, imagem_url, publico, jogador').order('ordem').order('nome'))
   const cronicas = useConsulta((sb) =>
     sb.from('cronicas').select('id, titulo, slug, categoria, publico, created_at').order('created_at', { ascending: false }))
+
+  const escolhidos = (personagens.dados || []).filter((p) => p.tipo === 'escolhido')
+  const bestiario = (personagens.dados || []).filter((p) => p.tipo !== 'escolhido')
+
+  const ABAS = [
+    ['escolhidos', 'Escolhidos', personagens.dados && escolhidos.length],
+    ['bestiario', 'Bestiário', personagens.dados && bestiario.length],
+    ['cronicas', 'Crônicas', cronicas.dados?.length],
+  ]
+  const NOVO = {
+    escolhidos: ['/admin/personagem/novo?tipo=escolhido', '+ Novo Escolhido'],
+    bestiario: ['/admin/personagem/novo?tipo=personagem', '+ Novo no Bestiário'],
+    cronicas: ['/admin/cronica/novo', '+ Nova crônica'],
+  }
 
   return (
     <div className="container painel">
@@ -21,48 +65,27 @@ export default function Painel() {
           <h2 style={{ margin: 0 }}>Bastidores de Neveris</h2>
           <p className="suave" style={{ margin: 0 }}>Conectado como {sessao?.user?.email}</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link to="/admin/personagem/novo?tipo=escolhido" className="botao">+ Escolhido</Link>
-          <Link to="/admin/personagem/novo?tipo=personagem" className="botao secundario">+ Bestiário</Link>
-          <Link to="/admin/cronica/novo" className="botao secundario">+ Crônica</Link>
-          <button className="botao secundario" onClick={() => supabase.auth.signOut()}>Sair</button>
-        </div>
+        <button className="botao secundario" onClick={() => supabase.auth.signOut()}>Sair</button>
       </div>
 
       <div className="abas" role="tablist">
-        <button className={`aba ${aba === 'personagens' ? 'ativa' : ''}`} onClick={() => setAba('personagens')}>
-          Personagens {personagens.dados && `(${personagens.dados.length})`}
-        </button>
-        <button className={`aba ${aba === 'cronicas' ? 'ativa' : ''}`} onClick={() => setAba('cronicas')}>
-          Crônicas {cronicas.dados && `(${cronicas.dados.length})`}
-        </button>
+        {ABAS.map(([id, nome, n]) => (
+          <button key={id} role="tab" aria-selected={aba === id} className={`aba ${aba === id ? 'ativa' : ''}`} onClick={() => setAba(id)}>
+            {nome} {typeof n === 'number' && `(${n})`}
+          </button>
+        ))}
+        <Link to={NOVO[aba][0]} className="botao pequeno" style={{ marginLeft: 'auto', alignSelf: 'center', marginBottom: 6 }}>{NOVO[aba][1]}</Link>
       </div>
 
-      {aba === 'personagens' && (personagens.carregando ? <Carregando /> :
-        !personagens.dados?.length ? <Vazio titulo="Nenhum personagem ainda.">Comece pelo botão “+ Escolhido” ou “+ Bestiário”.</Vazio> : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="tabela">
-              <thead><tr><th></th><th>Nome</th><th>Onde aparece</th><th>Visibilidade</th><th></th></tr></thead>
-              <tbody>
-                {personagens.dados.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.imagem_url ? <img className="mini" src={p.imagem_url} alt="" /> : <div className="mini" />}</td>
-                    <td><strong>{p.nome}</strong>{p.jogador && <div className="suave" style={{ fontSize: '.85rem' }}>Jogador: {p.jogador}</div>}</td>
-                    <td>{p.tipo === 'escolhido' ? 'Escolhidos' : `Bestiário · ${TIPOS[p.tipo]}`}</td>
-                    <td><span className={`estado ${p.publico ? 'publico' : 'privado'}`}>{p.publico ? 'Público' : 'Privado'}</span></td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <Link to={`/personagem/${p.slug}`} className="botao pequeno secundario">Ver</Link>{' '}
-                      <Link to={`/admin/personagem/${p.id}`} className="botao pequeno">Editar</Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ))}
+      {aba !== 'cronicas' && (personagens.carregando ? <Carregando /> : (() => {
+        const lista = aba === 'escolhidos' ? escolhidos : bestiario
+        return lista.length === 0
+          ? <Vazio titulo={aba === 'escolhidos' ? 'Nenhum Escolhido ainda.' : 'O Bestiário está vazio.'}>Use o botão “{NOVO[aba][1]}”.</Vazio>
+          : <TabelaPersonagens lista={lista} escolhidos={aba === 'escolhidos'} />
+      })())}
 
       {aba === 'cronicas' && (cronicas.carregando ? <Carregando /> :
-        !cronicas.dados?.length ? <Vazio titulo="Nenhuma crônica ainda.">Comece pelo botão “+ Crônica”.</Vazio> : (
+        !cronicas.dados?.length ? <Vazio titulo="Nenhuma crônica ainda.">Use o botão “+ Nova crônica”.</Vazio> : (
           <div style={{ overflowX: 'auto' }}>
             <table className="tabela">
               <thead><tr><th>Título</th><th>Categoria</th><th>Criada em</th><th>Visibilidade</th><th></th></tr></thead>
@@ -72,7 +95,7 @@ export default function Painel() {
                     <td><strong>{c.titulo}</strong></td>
                     <td>{CATEGORIAS[c.categoria]}</td>
                     <td>{formatarData(c.created_at)}</td>
-                    <td><span className={`estado ${c.publico ? 'publico' : 'privado'}`}>{c.publico ? 'Pública' : 'Privada'}</span></td>
+                    <td><Visibilidade publico={c.publico} feminino /></td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <Link to={`/cronicas/${c.slug}`} className="botao pequeno secundario">Ler</Link>{' '}
                       <Link to={`/admin/cronica/${c.id}`} className="botao pequeno">Editar</Link>
