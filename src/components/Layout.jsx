@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Estrela, Lua, Menu, Sol } from './Icones'
+import { Coroa, Estrela, Lua, Menu, Sol } from './Icones'
 import { useAuth } from '../lib/auth'
 import { configurado } from '../lib/supabase'
 
@@ -43,6 +43,11 @@ export default function Layout() {
               title={tema === 'escuro' ? 'Modo claro' : 'Modo escuro'}>
               {tema === 'escuro' ? <Sol /> : <Lua />}
             </button>
+            <Link to={admin ? '/admin' : '/entrar'} className={`botao-icone coroa-admin ${admin ? 'conectado' : ''}`}
+              aria-label={admin ? 'Abrir o painel de admin' : 'Entrar no painel de admin'}
+              title={admin ? 'Painel de admin' : 'Entrar como admin'}>
+              <Coroa width="17" height="17" />
+            </Link>
             <button className="botao-icone menu-movel" onClick={() => setMenuAberto((v) => !v)} aria-label="Menu">
               <Menu />
             </button>

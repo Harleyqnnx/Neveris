@@ -857,3 +857,9 @@ p { margin: 0 0 1em; }
   text-transform: uppercase; color: var(--texto-suave); }
 .relogio-campos input { padding: 10px; border-radius: 12px; border: 1px solid var(--borda); background: var(--fundo); font-size: .95rem; color-scheme: inherit; }
 .relogio-form .botao { margin-top: 6px; }
+
+/* Cabeçalho: logo na ponta esquerda, menu na ponta direita */
+.cabecalho .container { width: 100%; max-width: none; padding-inline: clamp(16px, 3vw, 40px); }
+.nav { margin-left: auto; }
+.coroa-admin { color: var(--brilho); text-decoration: none; }
+.coroa-admin.conectado { background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); }
