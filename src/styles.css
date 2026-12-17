@@ -1171,8 +1171,7 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .estrelas-pagina { padding-bottom: 90px; }
 .estrelas-topo { padding-bottom: 26px; }
 .estrelas-topo .sobretitulo { display: inline-flex; align-items: center; gap: 8px; }
-.ceu-amor { position: relative; overflow: hidden; min-height: min(72vh, 680px); border-radius: var(--raio);
-  border: 1px solid var(--borda); box-shadow: var(--sombra); isolation: isolate;
+.ceu-amor { position: relative; overflow: hidden; height: calc(100vh - 71px); height: calc(100dvh - 71px); min-height: 420px; isolation: isolate;
   background: radial-gradient(120% 90% at 50% 0%, #241B2C 0%, var(--void) 70%); }
 .ceu-amor::before { content: ''; position: absolute; inset: -25%; z-index: -1;
   background:
@@ -1216,7 +1215,9 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
   background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--void) 85%, transparent)); }
 [data-tema='claro'] .ceu-amor::after { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--superficie-2) 92%, transparent)); }
 @media (max-width: 600px) {
-  .ceu-amor { min-height: 70vh; }
   .estrela-amor { scale: .6; }
   .estrela-amor.hoje { scale: .8; }
 }
+
+.ceu-amor-frase { bottom: 34px; font-size: clamp(1.2rem, 2.6vw, 1.9rem); }
+.ceu-amor::after { height: 20%; }
