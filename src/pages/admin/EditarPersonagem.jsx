@@ -8,7 +8,7 @@ import { criarSlug, enviarImagem, supabase } from '../../lib/supabase'
 const VAZIO = {
   nome: '', slug: '', tipo: 'escolhido', epiteto: '', resumo: '', historia: '',
   jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '',
-  imagem_url: '', imagens: [], publico: false, ordem: 0,
+  imagem_url: '', imagens: [], publico: true, ordem: 0,
 }
 
 export default function EditarPersonagem() {

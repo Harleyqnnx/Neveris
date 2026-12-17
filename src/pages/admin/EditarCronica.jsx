@@ -6,7 +6,7 @@ import { Estrela } from '../../components/Icones'
 import { CATEGORIAS } from '../../lib/dados'
 import { criarSlug, enviarImagem, supabase } from '../../lib/supabase'
 
-const VAZIO = { titulo: '', slug: '', categoria: 'historia', resumo: '', conteudo: '', capa_url: '', publico: false }
+const VAZIO = { titulo: '', slug: '', categoria: 'historia', resumo: '', conteudo: '', capa_url: '', publico: true }
 
 export default function EditarCronica() {
   const { id } = useParams()
@@ -21,6 +21,8 @@ export default function EditarCronica() {
   const [previa, setPrevia] = useState(false)
   const [msg, setMsg] = useState(null)
   const slugManual = useRef(!novo)
+  // numa crônica nova, a visibilidade segue a categoria até alguém mexer na chave
+  const publicoManual = useRef(!novo)
   const inputCapa = useRef()
   const inputImagemTexto = useRef()
 
@@ -43,6 +45,8 @@ export default function EditarCronica() {
     setC((a) => {
       const prox = { ...a, [campo]: valor }
       if (campo === 'titulo' && !slugManual.current) prox.slug = criarSlug(valor)
+      if (campo === 'publico') publicoManual.current = true
+      if (campo === 'categoria' && !publicoManual.current) prox.publico = valor !== 'rascunho'
       return prox
     })
   }
@@ -144,7 +148,7 @@ export default function EditarCronica() {
             </div>
             <label className="chave">
               <input type="checkbox" checked={c.publico} onChange={mudar('publico')} />
-              {c.publico ? 'Pública' : 'Privada (rascunho)'}
+              {c.publico ? 'Pública' : 'Privada (só admins veem)'}
             </label>
           </div>
 
