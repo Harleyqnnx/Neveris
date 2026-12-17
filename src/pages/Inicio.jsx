@@ -61,7 +61,7 @@ export default function Inicio() {
             <Link to="/bestiario" className="pilar" style={{ textDecoration: 'none' }}>
               <div className="icone" style={{ background: 'var(--opal)' }}><Moldura /></div>
               <h3>Bestiário</h3>
-              <p>Quem mais habita este mundo: mestres das academias, criaturas além do humano, entidades antigas.</p>
+              <p>Quem mais habita este mundo: criaturas além do humano e entidades antigas.</p>
             </Link>
             <Link to="/cronicas" className="pilar" style={{ textDecoration: 'none' }}>
               <div className="icone" style={{ background: 'var(--fae)' }}><Pena /></div>

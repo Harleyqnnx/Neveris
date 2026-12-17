@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { Estrela } from '../components/Icones'
-import { Carregando, Vazio } from '../components/Comuns'
+import { CartaoPersonagem, Carregando, Vazio } from '../components/Comuns'
 import Vinculos from '../components/Vinculos'
 import { CATEGORIAS, TIPOS, useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
@@ -14,7 +14,7 @@ export default function Perfil() {
 
   const { dados, carregando } = useConsulta((sb) =>
     sb.from('personagens')
-      .select('*, cronica_personagens(cronicas(id, titulo, slug, categoria, publico))')
+      .select('*, cronica_personagens(cronicas(id, titulo, slug, categoria, publico)), tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(id, nome, slug, tipo)), portadores:personagem_tags!personagem_tags_tag_id_fkey(p:personagens!personagem_tags_personagem_id_fkey(id, nome, slug, tipo, imagem_url, epiteto, jogador, academia, especie, publico))')
       .eq('slug', slug).maybeSingle(), [slug, admin])
 
   if (carregando) return <Carregando />
@@ -34,7 +34,9 @@ export default function Perfil() {
     ['Sexualidade', p.sexualidade],
   ].filter(([, v]) => v)
   const cronicas = (p.cronica_personagens || []).map((l) => l.cronicas).filter(Boolean)
-  const voltar = p.tipo === 'escolhido' ? ['/escolhidos', 'Escolhidos'] : ['/bestiario', 'Bestiário']
+  const voltar = ['escolhido', 'personagem'].includes(p.tipo) ? ['/escolhidos', 'Escolhidos'] : ['/bestiario', 'Bestiário']
+  const tags = (p.tags || []).map((x) => x.tag).filter(Boolean)
+  const portadores = (p.portadores || []).map((x) => x.p).filter(Boolean)
 
   return (
     <div className="container">
@@ -66,6 +68,11 @@ export default function Perfil() {
           {!p.publico && <div className="aviso">Este personagem está privado: só admins conseguem ver.</div>}
           <h1>{p.nome}</h1>
           {p.epiteto && <p className="epiteto">{p.epiteto}</p>}
+          {tags.length > 0 && (
+            <div className="perfil-tags">
+              {tags.map((tg) => <Link key={tg.id} to={`/personagem/${tg.slug}`} className="tag">{tg.nome}</Link>)}
+            </div>
+          )}
           {p.resumo && <p className="resumo">{p.resumo}</p>}
           {p.historia
             ? <div className="texto-longo"><ReactMarkdown>{p.historia}</ReactMarkdown></div>
@@ -80,6 +87,15 @@ export default function Perfil() {
                     <img src={url} alt="" loading="lazy" />
                   </button>
                 ))}
+              </div>
+            </>
+          )}
+
+          {portadores.length > 0 && (
+            <>
+              <h3 style={{ marginTop: '2em' }}>Quem é {p.nome}</h3>
+              <div className="grade grade-pequena">
+                {portadores.map((x) => <CartaoPersonagem key={x.id} p={x} mostrarPrivado={admin} />)}
               </div>
             </>
           )}

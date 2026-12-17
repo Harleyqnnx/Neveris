@@ -33,6 +33,12 @@ export function CartaoPersonagem({ p, mostrarPrivado }) {
       <div className="cartao-corpo">
         <h3>{p.nome}</h3>
         <p>{p.epiteto || subtitulo || '\u00a0'}</p>
+        {p.tags?.length > 0 && (
+          <div className="cartao-tags">
+            {p.tags.slice(0, 3).map((tg) => <span key={tg.id} className="tag pequena">{tg.nome}</span>)}
+            {p.tags.length > 3 && <span className="tag pequena">+{p.tags.length - 3}</span>}
+          </div>
+        )}
       </div>
     </Link>
   )

@@ -9,7 +9,7 @@ const MAX = 8
 // - vistaExterna: quando muda, o visor vai para essa vista (mapa compartilhado)
 // - onMover: chamado quando a pessoa mexe no mapa
 // - somenteLeitura: a pessoa só acompanha, não mexe
-export default function VisorMapa({ src, alt, vistaExterna, onMover, somenteLeitura = false, aviso }) {
+export default function VisorMapa({ src, alt, vistaExterna, onMover, somenteLeitura = false }) {
   const caixa = useRef(null)
   const imagem = useRef(null)
   const [vista, setVista] = useState({ escala: 1, nx: 0, ny: 0 })
@@ -175,7 +175,6 @@ export default function VisorMapa({ src, alt, vistaExterna, onMover, somenteLeit
           <button onClick={alternarTelaCheia} aria-label={telaCheia ? 'Sair da tela cheia' : 'Tela cheia'} title="Tela cheia">⛶</button>
         )}
       </div>
-      <span className="visor-dica">{aviso || 'Role ou use a pinça para aproximar · arraste para mover'}</span>
     </div>
   )
 }

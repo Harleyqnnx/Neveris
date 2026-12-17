@@ -22,9 +22,18 @@ export default function EditarPersonagem() {
   const [salvando, setSalvando] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [opcoesTag, setOpcoesTag] = useState([]) // criaturas e entidades do Bestiário
+  const [tags, setTags] = useState([]) // ids das tags desta ficha
+  const [buscaTag, setBuscaTag] = useState('')
   const slugManual = useRef(!novo)
   const inputRetrato = useRef()
   const inputGaleria = useRef()
+
+  useEffect(() => {
+    supabase.from('personagens').select('id, nome, tipo, imagem_url').in('tipo', ['criatura', 'entidade']).order('nome')
+      .then(({ data }) => setOpcoesTag(data || []))
+    if (!novo) supabase.from('personagem_tags').select('tag_id').eq('personagem_id', id).then(({ data }) => setTags((data || []).map((x) => x.tag_id)))
+  }, [id, novo])
 
   useEffect(() => {
     if (novo) return
@@ -82,6 +91,18 @@ export default function EditarPersonagem() {
       const texto = error.code === '23505' ? 'Já existe um personagem com esse endereço (slug). Troque o slug.' : error.message
       return setMsg({ erro: true, texto })
     }
+    // tags: só Escolhidos e personagens carregam tags
+    const pid = data.id
+    const usar = ['escolhido', 'personagem'].includes(dados.tipo) ? tags : []
+    const { data: atuais } = await supabase.from('personagem_tags').select('tag_id').eq('personagem_id', pid)
+    const antes = (atuais || []).map((x) => x.tag_id)
+    const tirar = antes.filter((x) => !usar.includes(x))
+    const por = usar.filter((x) => !antes.includes(x))
+    if (tirar.length) await supabase.from('personagem_tags').delete().eq('personagem_id', pid).in('tag_id', tirar)
+    if (por.length) {
+      const { error: e2 } = await supabase.from('personagem_tags').insert(por.map((tag_id) => ({ personagem_id: pid, tag_id })))
+      if (e2) return setMsg({ erro: true, texto: 'A ficha foi salva, mas as tags não: ' + e2.message })
+    }
     setMsg({ texto: 'Salvo!' })
     if (novo) navegar(`/admin/personagem/${data.id}`, { replace: true })
   }
@@ -93,6 +114,8 @@ export default function EditarPersonagem() {
     navegar('/admin')
   }
 
+  const ehFicha = ['escolhido', 'personagem'].includes(p.tipo)
+
   if (carregando) return <Carregando />
 
   return (
@@ -100,7 +123,7 @@ export default function EditarPersonagem() {
       <div className="painel-topo">
         <div>
           <Link to="/admin" className="sobretitulo" style={{ textDecoration: 'none' }}>← Painel</Link>
-          <h2 style={{ margin: 0 }}>{novo ? (p.tipo === 'escolhido' ? 'Novo Escolhido' : 'Novo no Bestiário') : p.nome || 'Editar personagem'}</h2>
+          <h2 style={{ margin: 0 }}>{novo ? ({ escolhido: 'Novo Escolhido', personagem: 'Novo personagem', criatura: 'Nova criatura', entidade: 'Nova entidade' }[p.tipo]) : p.nome || 'Editar personagem'}</h2>
         </div>
         {!novo && <Link to={`/personagem/${p.slug}`} className="botao secundario">Ver página</Link>}
       </div>
@@ -155,21 +178,58 @@ export default function EditarPersonagem() {
               <div className="campo">
                 <label>Onde aparece</label>
                 <div className="filtros" style={{ justifyContent: 'flex-start', margin: 0 }}>
-                  <button type="button" className={`filtro ${p.tipo === 'escolhido' ? 'ativo' : ''}`}
-                    onClick={() => setP((a) => ({ ...a, tipo: 'escolhido' }))}>Escolhidos</button>
-                  <button type="button" className={`filtro ${p.tipo !== 'escolhido' ? 'ativo' : ''}`}
-                    onClick={() => setP((a) => ({ ...a, tipo: a.tipo === 'escolhido' ? 'personagem' : a.tipo }))}>Bestiário</button>
+                  <button type="button" className={`filtro ${ehFicha ? 'ativo' : ''}`}
+                    onClick={() => setP((a) => ({ ...a, tipo: ['escolhido', 'personagem'].includes(a.tipo) ? a.tipo : 'escolhido' }))}>Escolhidos</button>
+                  <button type="button" className={`filtro ${!ehFicha ? 'ativo' : ''}`}
+                    onClick={() => setP((a) => ({ ...a, tipo: ['criatura', 'entidade'].includes(a.tipo) ? a.tipo : 'criatura' }))}>Bestiário</button>
                 </div>
               </div>
             </div>
-            {p.tipo !== 'escolhido' && (
+            <div className="campo">
+              <label htmlFor="tipo">{ehFicha ? 'Categoria em Escolhidos' : 'Categoria no Bestiário'}</label>
+              <select id="tipo" value={p.tipo} onChange={mudar('tipo')}>
+                {ehFicha ? (
+                  <>
+                    <option value="escolhido">Escolhido (jogado por alguém da mesa)</option>
+                    <option value="personagem">Personagem (do mestre)</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="criatura">Criatura</option>
+                    <option value="entidade">Entidade</option>
+                  </>
+                )}
+              </select>
+              {!ehFicha && <small>Criaturas e entidades viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</small>}
+            </div>
+            {ehFicha && (
               <div className="campo">
-                <label htmlFor="tipo">Categoria no Bestiário</label>
-                <select id="tipo" value={p.tipo} onChange={mudar('tipo')}>
-                  <option value="personagem">Personagem</option>
-                  <option value="criatura">Criatura</option>
-                  <option value="entidade">Entidade</option>
-                </select>
+                <label>Tags do Bestiário</label>
+                <small>Marque o que este personagem é. Ex.: a Calista tem a tag Kitsune.</small>
+                {opcoesTag.length === 0 ? (
+                  <p className="suave" style={{ margin: '6px 0 0' }}>
+                    Nenhuma criatura ou entidade ainda. <Link to="/admin/personagem/novo?tipo=criatura">Criar uma no Bestiário</Link>.
+                  </p>
+                ) : (
+                  <>
+                    {opcoesTag.length > 12 && (
+                      <input type="search" placeholder="Procurar tag" value={buscaTag} onChange={(e) => setBuscaTag(e.target.value)} aria-label="Procurar tag" style={{ marginTop: 6 }} />
+                    )}
+                    <div className="tags-escolha">
+                      {opcoesTag
+                        .filter((o) => tags.includes(o.id) || !buscaTag.trim() || o.nome.toLowerCase().includes(buscaTag.trim().toLowerCase()))
+                        .map((o) => {
+                          const marcada = tags.includes(o.id)
+                          return (
+                            <button key={o.id} type="button" className={`tag ${marcada ? 'ativa' : ''}`} aria-pressed={marcada}
+                              onClick={() => setTags((x) => (marcada ? x.filter((y) => y !== o.id) : [...x, o.id]))}>
+                              {marcada ? '✓ ' : '+ '}{o.nome}
+                            </button>
+                          )
+                        })}
+                    </div>
+                  </>
+                )}
               </div>
             )}
             <div className="linha-campos">

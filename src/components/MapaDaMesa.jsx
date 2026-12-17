@@ -109,7 +109,6 @@ export default function MapaDaMesa({ admin }) {
             vistaExterna={vistaExterna}
             onMover={admin ? aoMover : undefined}
             somenteLeitura={!admin}
-            aviso={admin ? 'Todos no Tabletop veem o que você mostra · role para aproximar, arraste para mover' : 'O mestre está guiando o mapa'}
           />
         ) : (
           <div className="tabletop-mapa-vazio">

@@ -98,11 +98,11 @@ function Entrada({ config, setConfig, historias }) {
           <button className="entrada-voltar" onClick={() => setConfig({ ...config, historiaId: null, euId: null })}>← {historia.titulo}</button>
           <h2>{mestre ? 'Responder como quem?' : 'Qual Escolhido?'}</h2>
           <p className="suave">{mestre
-            ? 'Personagens do Bestiário vinculados à história. Você recebe as mensagens enviadas a ele e responde por ele.'
+            ? 'Personagens (do mestre) vinculados à história. Você recebe as mensagens enviadas a ele e responde por ele.'
             : 'Você vai conversar com os outros personagens desta história.'}</p>
           {opcoes.length === 0 ? (
             <div className="aviso" style={{ textAlign: 'left' }}>
-              {mestre ? 'Nenhuma ficha com a tag Personagem (do Bestiário) está vinculada a esta história.' : 'Nenhum Escolhido está vinculado a esta história.'}{' '}
+              {mestre ? 'Nenhum personagem do mestre está vinculado a esta história.' : 'Nenhum Escolhido está vinculado a esta história.'}{' '}
               Abra a crônica no Painel e marque os personagens em “Personagens nesta crônica”.
               <div style={{ marginTop: 10 }}><Link to={`/admin/cronica/${historia.id}`} className="botao pequeno">Editar “{historia.titulo}”</Link></div>
             </div>
@@ -150,6 +150,10 @@ export default function Celular() {
   const [relogioForm, setRelogioForm] = useState({ modo: 'real', data: '', hora: '' })
   const [salvandoRelogio, setSalvandoRelogio] = useState(false)
   const fim = useRef(null)
+  const listaMsgs = useRef(null)
+  const canalRef = useRef(null)
+  const ultimoDigitando = useRef(0)
+  const [digitando, setDigitando] = useState({}) // conversa_id -> até quando mostrar "digitando…"
   const abertaRef = useRef(null)
   abertaRef.current = aberta
   const configRef = useRef(config)
@@ -226,8 +230,16 @@ export default function Celular() {
   // tempo real
   useEffect(() => {
     const canal = supabase.channel('celular-neveris')
+      .on('broadcast', { event: 'digitando' }, ({ payload }) => {
+        if (!payload?.conversa_id) return
+        // só mostra quando quem digita é o outro lado
+        if (payload.lado === configRef.current.modo) return
+        setDigitando((d) => ({ ...d, [payload.conversa_id]: payload.parou ? 0 : Date.now() + 4000 }))
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagens' }, (ev) => {
         const m = ev.new
+        const ladoDeQuemEscreveu = m.lado === 'jogador' ? 'jogador' : 'mestre'
+        if (ladoDeQuemEscreveu !== configRef.current.modo) setDigitando((d) => ({ ...d, [m.conversa_id]: 0 }))
         const a = abertaRef.current
         if (a?.conversa?.id === m.conversa_id) {
           setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]))
@@ -243,10 +255,34 @@ export default function Celular() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversas' }, () => carregarConversas())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'celular_perfis' }, () => carregarConversas())
       .subscribe()
-    return () => { supabase.removeChannel(canal) }
+    canalRef.current = canal
+    return () => { supabase.removeChannel(canal); canalRef.current = null }
   }, [carregarConversas, marcarVisto])
 
-  useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [mensagens, aberta])
+  // rola só a lista de mensagens do celular, nunca a página inteira
+  useEffect(() => {
+    const el = listaMsgs.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [mensagens, aberta, digitando])
+
+  // apaga o "digitando…" que já venceu
+  useEffect(() => {
+    const ativos = Object.values(digitando).filter((t) => t > Date.now())
+    if (!ativos.length) return
+    const t = setTimeout(() => setDigitando((d) => ({ ...d })), Math.min(...ativos) - Date.now() + 50)
+    return () => clearTimeout(t)
+  }, [digitando])
+  const estaDigitando = (conversaId) => (digitando[conversaId] || 0) > Date.now()
+
+  function avisarDigitando(textoNovo) {
+    const id = abertaRef.current?.conversa?.id
+    if (!id || !canalRef.current) return
+    const parou = !textoNovo.trim()
+    const agora = Date.now()
+    if (!parou && agora - ultimoDigitando.current < 1500) return
+    ultimoDigitando.current = parou ? 0 : agora
+    canalRef.current.send({ type: 'broadcast', event: 'digitando', payload: { conversa_id: id, lado: configRef.current.modo, parou } })
+  }
 
   const porId = (id) => historia?.personagens.find((p) => p.id === id)
   // nome usado no chat: o apelido do Escolhido, se ele tiver um
@@ -360,6 +396,7 @@ export default function Celular() {
     setEnviando(false)
     if (error) { setErro('Não foi possível enviar: ' + error.message); return }
     setTexto('')
+    avisarDigitando('')
     descartarFoto()
     setMensagens((lista) => (lista.some((x) => x.id === msg.id) ? lista : [...lista, msg]))
     await marcarVisto(conversa.id, config.modo)
@@ -509,7 +546,9 @@ export default function Celular() {
                           <span className="app-item-texto">
                             <strong>{nomeChat(o)}</strong>
                             {mestre && apelidos[o.id] && <small className="nome-real">{o.nome}</small>}
-                            <small className={ult?.apagada ? 'previa-apagada' : ''}>{ult ? `${ult.lado === meuLado ? 'Você: ' : ''}${ult.apagada ? 'Mensagem apagada' : ult.texto || 'Foto'}` : '—'}</small>
+                            {estaDigitando(c.id)
+                              ? <small className="digitando-txt">digitando…</small>
+                              : <small className={ult?.apagada ? 'previa-apagada' : ''}>{ult ? `${ult.lado === meuLado ? 'Você: ' : ''}${ult.apagada ? 'Mensagem apagada' : ult.texto || 'Foto'}` : '—'}</small>}
                           </span>
                           <span className="app-item-meta">
                             {ult && <small>{hora(quando(ult))}</small>}
@@ -528,10 +567,10 @@ export default function Celular() {
                         <strong>Nova mensagem</strong>
                         <button onClick={() => setNovaAberta(false)} aria-label="Fechar">✕</button>
                       </div>
-                      <small className="app-folha-dica">{mestre ? `Escolha um Escolhido para ${nomeChat(eu)} escrever` : 'Escolha um personagem do Bestiário'}</small>
+                      <small className="app-folha-dica">{mestre ? `Escolha um Escolhido para ${nomeChat(eu)} escrever` : 'Escolha um personagem'}</small>
                       <div className="app-folha-lista">
                         {opcoesNova.length === 0 && (
-                          <div className="app-vazio">{mestre ? 'Nenhum Escolhido vinculado a esta história.' : 'Nenhuma ficha com a tag Personagem vinculada a esta história.'}</div>
+                          <div className="app-vazio">{mestre ? 'Nenhum Escolhido vinculado a esta história.' : 'Nenhum personagem vinculado a esta história.'}</div>
                         )}
                         {opcoesNova.map((p) => (
                           <button key={p.id} className="app-item" onClick={() => iniciarCom(p)}>
@@ -613,7 +652,9 @@ export default function Celular() {
                       <Avatar p={outro} tamanho={36} />
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <strong>{nomeChat(outro)}</strong>
-                        <small>{mestre ? `${apelidos[outro?.id] ? outro.nome + ' · ' : ''}você responde como ${nomeChat(eu)}` : 'toque para ver o perfil'}</small>
+                        {conversaAtual && estaDigitando(conversaAtual.id)
+                          ? <small className="digitando-txt">digitando…</small>
+                          : <small>{mestre ? `${apelidos[outro?.id] ? outro.nome + ' · ' : ''}você responde como ${nomeChat(eu)}` : 'toque para ver o perfil'}</small>}
                       </span>
                     </button>
                     {mestre && (
@@ -631,7 +672,7 @@ export default function Celular() {
                     )}
                   </div>
 
-                  <div className="chat-mensagens">
+                  <div className="chat-mensagens" ref={listaMsgs}>
                     {mensagens.length === 0 && (
                       <div className="app-vazio">{mestre ? `Escreva para ${nomeChat(aberta.remetente)} como ${nomeChat(eu)}.` : `Diga oi para ${nomeChat(aberta.contato)}.`}</div>
                     )}
@@ -673,6 +714,9 @@ export default function Celular() {
                         </div>
                       )
                     })}
+                    {conversaAtual && estaDigitando(conversaAtual.id) && (
+                      <div className="bolha dele digitando" aria-label={`${nomeChat(outro)} está digitando`}><i /><i /><i /></div>
+                    )}
                     <div ref={fim} />
                   </div>
 
@@ -692,7 +736,7 @@ export default function Celular() {
                     </button>
                     <input ref={inputFoto} type="file" accept="image/*" hidden onChange={escolherFoto} />
                     <textarea rows={1} value={texto} placeholder={fotoPendente ? 'Legenda (opcional)' : 'Mensagem'} aria-label="Mensagem"
-                      onChange={(e) => setTexto(e.target.value)}
+                      onChange={(e) => { setTexto(e.target.value); avisarDigitando(e.target.value) }}
                       onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }} />
                     <button disabled={(!texto.trim() && !fotoPendente) || enviando} aria-label="Enviar">➤</button>
                   </form>

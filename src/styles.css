@@ -1076,3 +1076,26 @@ li.atual .trilha-fx-texto strong { color: var(--brilho); font-weight: 800; }
 .tabletop-mapa-nome { margin: 0; text-align: center; font-weight: 700; color: var(--texto-forte); }
 .visor-mapa.seguindo .visor-area img { transition: transform .12s linear; }
 .visor-mapa.seguindo .visor-area { cursor: default; touch-action: auto; }
+
+/* celular: digitando */
+.digitando-txt { color: #4fbf7a !important; font-style: italic; }
+.bolha.digitando { display: flex; flex-direction: row; gap: 4px; align-items: center; padding: 12px 14px; width: fit-content; }
+.bolha.digitando i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .35; animation: digita 1.2s infinite ease-in-out; }
+.bolha.digitando i:nth-child(2) { animation-delay: .15s; }
+.bolha.digitando i:nth-child(3) { animation-delay: .3s; }
+@keyframes digita { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: .9; transform: translateY(-3px); } }
+
+/* tags do Bestiário */
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--borda);
+  background: var(--superficie); color: var(--texto-forte); font-size: .82rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho); }
+.tag.ativa { background: var(--magia); border-color: var(--magia); color: #fff; }
+.tag.pequena { padding: 2px 9px; font-size: .72rem; cursor: default; }
+.cartao-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.perfil-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.tags-escolha { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.filtros-tags { align-items: center; }
+.filtros-rotulo { font-size: .72rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--texto-suave); margin-right: 4px; }
+.botoes-topo { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+.grade-pequena { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.tag.ativa:hover { color: #fff; border-color: var(--brilho); }

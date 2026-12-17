@@ -69,8 +69,11 @@ export default function Vinculos({ personagem, admin }) {
               <optgroup label="Escolhidos">
                 {todos.filter((t) => t.tipo === 'escolhido' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </optgroup>
+              <optgroup label="Personagens">
+                {todos.filter((t) => t.tipo === 'personagem' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              </optgroup>
               <optgroup label="Bestiário">
-                {todos.filter((t) => t.tipo !== 'escolhido' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                {todos.filter((t) => ['criatura', 'entidade'].includes(t.tipo) && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </optgroup>
             </select>
           </div>

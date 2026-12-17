@@ -21,7 +21,7 @@ function TabelaPersonagens({ lista, escolhidos }) {
             <tr key={p.id}>
               <td className="col-img">{p.imagem_url ? <img className="mini" src={p.imagem_url} alt="" /> : <div className="mini" />}</td>
               <td className="col-nome"><strong>{p.nome}</strong></td>
-              <td className="col-info">{escolhidos ? (p.jogador ? <><span className="so-celular-txt">Jogador: </span>{p.jogador}</> : '—') : TIPOS[p.tipo]}</td>
+              <td className="col-info">{escolhidos ? (p.tipo === 'personagem' ? 'Personagem' : p.jogador ? <><span className="so-celular-txt">Jogador: </span>{p.jogador}</> : '—') : TIPOS[p.tipo]}</td>
               <td className="col-estado"><Visibilidade publico={p.publico} /></td>
               <td className="col-acoes">
                 <Link to={`/personagem/${p.slug}`} className="botao pequeno secundario">Ver</Link>{' '}
@@ -45,8 +45,8 @@ export default function Painel() {
 
   const mapas = useConsulta((sb) =>
     sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico').order('ordem').order('titulo'))
-  const escolhidos = (personagens.dados || []).filter((p) => p.tipo === 'escolhido')
-  const bestiario = (personagens.dados || []).filter((p) => p.tipo !== 'escolhido')
+  const escolhidos = (personagens.dados || []).filter((p) => ['escolhido', 'personagem'].includes(p.tipo))
+  const bestiario = (personagens.dados || []).filter((p) => ['criatura', 'entidade'].includes(p.tipo))
 
   const ABAS = [
     ['escolhidos', 'Escolhidos', personagens.dados && escolhidos.length],
@@ -56,7 +56,7 @@ export default function Painel() {
   ]
   const NOVO = {
     escolhidos: ['/admin/personagem/novo?tipo=escolhido', '+ Novo Escolhido'],
-    bestiario: ['/admin/personagem/novo?tipo=personagem', '+ Novo no Bestiário'],
+    bestiario: ['/admin/personagem/novo?tipo=criatura', '+ Nova criatura ou entidade'],
     cronicas: ['/admin/cronica/novo', '+ Nova crônica'],
     mapas: ['/admin/mapa/novo', '+ Novo mapa'],
   }
