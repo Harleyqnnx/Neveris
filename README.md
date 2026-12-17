@@ -23,14 +23,15 @@ npm run dev
 O esquema fica em `supabase/migrations/`. Visitantes só leem o que está marcado como público;
 só usuários listados na tabela `admins` podem criar, editar e enviar imagens.
 
-Para adicionar um admin: crie o usuário em Supabase → Authentication → Users → *Add user*, e depois:
+Para adicionar um admin, coloque o e-mail na lista de convites:
 
 ```sql
-insert into public.admins (user_id)
-select id from auth.users where email = 'email@exemplo.com';
+insert into public.admin_convites (email) values ('email@exemplo.com');
 ```
+
+Depois crie o usuário em Supabase → Authentication → Users → *Add user*. Ele vira admin automaticamente.
 
 ## Publicação
 
-Cada push na `main` publica no GitHub Pages. Em Settings → Secrets and variables → Actions → **Variables**,
-defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY` (a chave pública/publishable).
+Cada push na `main` publica no GitHub Pages (Settings → Pages → Source: GitHub Actions).
+O endereço e a chave pública do Supabase já estão em `src/lib/supabase.js`.

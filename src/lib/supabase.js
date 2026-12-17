@@ -2,8 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 
 // Estes dois valores são públicos (a segurança vem das regras do banco).
 // Podem ser sobrescritos por VITE_SUPABASE_URL / VITE_SUPABASE_KEY num .env.local
-const URL = import.meta.env.VITE_SUPABASE_URL || ''
-const KEY = import.meta.env.VITE_SUPABASE_KEY || ''
+const URL = import.meta.env.VITE_SUPABASE_URL || 'https://zrisueuuidgwantgfisw.supabase.co'
+const KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_XcA2IzBih4zcH7AjRTUEkg_76UTllrx'
 
 export const configurado = Boolean(URL && KEY)
 export const supabase = configurado ? createClient(URL, KEY) : null
