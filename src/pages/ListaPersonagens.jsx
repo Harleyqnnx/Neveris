@@ -4,6 +4,7 @@ import { Estrela } from '../components/Icones'
 import { CartaoPersonagem, Carregando, Vazio } from '../components/Comuns'
 import { TIPOS_PLURAL, useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
+import { SeletorOrdem, organizar, useOrdem } from '../components/Ordenacao'
 
 const semAcento = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -16,6 +17,7 @@ const TEXTOS = {
     tipos: ['escolhido', 'personagem'],
     novos: [['escolhido', '+ Adicionar Escolhido'], ['personagem', '+ Adicionar personagem']],
     busca: 'Buscar por nome, tag, espécie, academia…',
+    ordens: ['alfabetica', 'recentes', 'historias', 'tags'],
   },
   bestiario: {
     sobre: 'Habitantes',
@@ -25,6 +27,7 @@ const TEXTOS = {
     tipos: ['criatura', 'entidade'],
     novos: [['criatura', '+ Adicionar criatura'], ['entidade', '+ Adicionar entidade']],
     busca: 'Buscar por nome, espécie…',
+    ordens: ['alfabetica', 'recentes', 'historias', 'tipo'],
   },
 }
 
@@ -34,14 +37,19 @@ export default function ListaPersonagens({ tipo }) {
   const [filtro, setFiltro] = useState('todos')
   const [tagAtiva, setTagAtiva] = useState(null)
   const [busca, setBusca] = useState('')
+  const [ordem, setOrdem] = useOrdem(`neveris-ordem-${tipo}`)
 
   // As regras do banco já escondem o que é privado para quem não é admin
   const { dados, carregando } = useConsulta((sb) =>
     sb.from('personagens')
-      .select('*, tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(id, nome, slug, tipo))')
+      .select('*, cronica_personagens(cronicas(id, titulo, categoria)), tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(id, nome, slug, tipo))')
       .in('tipo', t.tipos).order('ordem').order('nome'), [tipo, admin])
 
-  const todos = useMemo(() => (dados || []).map((p) => ({ ...p, tags: (p.tags || []).map((x) => x.tag).filter(Boolean) })), [dados])
+  const todos = useMemo(() => (dados || []).map((p) => ({
+    ...p,
+    tags: (p.tags || []).map((x) => x.tag).filter(Boolean),
+    historias: (p.cronica_personagens || []).map((x) => x.cronicas).filter((c) => c && c.categoria === 'historia'),
+  })), [dados])
 
   // tags em uso nesta página, para filtrar
   const tagsEmUso = useMemo(() => {
@@ -57,6 +65,16 @@ export default function ListaPersonagens({ tipo }) {
       (!tagAtiva || p.tags.some((tg) => tg.id === tagAtiva)) &&
       (!termo || [p.nome, p.epiteto, p.especie, p.academia, p.jogador, ...p.tags.map((tg) => tg.nome)].some((v) => semAcento(v).includes(termo))))
   }, [todos, filtro, tagAtiva, busca])
+
+  const ordemValida = t.ordens.includes(ordem) ? ordem : 'alfabetica'
+  const grupos = useMemo(() => organizar(lista, ordemValida, {
+    grupos: {
+      historias: (p) => p.historias.map((c) => ({ id: c.id, nome: c.titulo })),
+      tags: (p) => p.tags.map((tg) => ({ id: tg.id, nome: tg.nome })),
+      tipo: (p) => [{ id: p.tipo, nome: TIPOS_PLURAL[p.tipo] }],
+    }[ordemValida],
+    semGrupo: { historias: 'Sem história', tags: 'Sem tag' }[ordemValida],
+  }), [lista, ordemValida])
 
   return (
     <div className="container">
@@ -86,6 +104,9 @@ export default function ListaPersonagens({ tipo }) {
               </button>
             ))}
           </div>
+          <div className="barra-lista">
+            <SeletorOrdem valor={ordemValida} onMudar={setOrdem} opcoes={t.ordens} />
+          </div>
           {tagsEmUso.length > 0 && (
             <div className="filtros filtros-tags" role="group" aria-label="Filtrar por tag">
               <span className="filtros-rotulo">Tags</span>
@@ -103,9 +124,14 @@ export default function ListaPersonagens({ tipo }) {
       <div style={{ paddingBottom: 90 }}>
         {carregando ? <Carregando /> :
           lista.length === 0 ? <Vazio titulo={todos.length ? 'Ninguém encontrado.' : t.vazio} /> : (
-            <div className="grade">
-              {lista.map((p) => <CartaoPersonagem key={p.id} p={p} mostrarPrivado={admin} />)}
-            </div>
+            grupos.map((g) => (
+              <section key={g.id} className={`grupo-lista ${g.sem ? 'sem' : ''}`}>
+                {g.titulo && <h2>{g.titulo} <small>{g.itens.length}</small></h2>}
+                <div className="grade">
+                  {g.itens.map((p) => <CartaoPersonagem key={`${g.id}-${p.id}`} p={p} mostrarPrivado={admin} />)}
+                </div>
+              </section>
+            ))
           )}
       </div>
     </div>

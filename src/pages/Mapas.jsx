@@ -4,15 +4,25 @@ import { Estrela, Mapa as IconeMapa } from '../components/Icones'
 import { Carregando, Vazio } from '../components/Comuns'
 import { useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
+import { SeletorOrdem, organizar, useOrdem } from '../components/Ordenacao'
 
 export default function Mapas() {
   const { admin } = useAuth()
   const [regiao, setRegiao] = useState('todas')
+  const [ordem, setOrdem] = useOrdem('neveris-ordem-mapas')
   const { dados, carregando } = useConsulta((sb) =>
-    sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico').order('ordem').order('titulo'), [admin])
+    sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico, created_at, cronica_mapas(cronicas(id, titulo, categoria))').order('titulo'), [admin])
 
   const regioes = useMemo(() => [...new Set((dados || []).map((m) => m.regiao).filter(Boolean))].sort(), [dados])
   const lista = (dados || []).filter((m) => regiao === 'todas' || m.regiao === regiao)
+  const grupos = useMemo(() => organizar(lista, ordem, {
+    campoNome: 'titulo',
+    grupos: {
+      historias: (m) => (m.cronica_mapas || []).map((x) => x.cronicas).filter((c) => c && c.categoria === 'historia').map((c) => ({ id: c.id, nome: c.titulo })),
+      regiao: (m) => (m.regiao ? [{ id: m.regiao, nome: m.regiao }] : []),
+    }[ordem],
+    semGrupo: { historias: 'Sem história', regiao: 'Sem região' }[ordem],
+  }), [lista, ordem])
 
   return (
     <div className="container">
@@ -22,6 +32,12 @@ export default function Mapas() {
         <p>A Terra de Neveris: os mesmos continentes, mas com fronteiras, academias e territórios que nenhum atlas comum registra.</p>
         {admin && <Link to="/admin/mapa/novo" className="botao" style={{ marginTop: 24 }}>+ Novo mapa</Link>}
       </header>
+
+      {(dados?.length || 0) > 0 && (
+        <div className="barra-lista">
+          <SeletorOrdem valor={ordem} onMudar={setOrdem} opcoes={['alfabetica', 'recentes', 'historias', 'regiao']} />
+        </div>
+      )}
 
       {regioes.length > 1 && (
         <div className="filtros">
@@ -36,9 +52,12 @@ export default function Mapas() {
       <div style={{ paddingBottom: 90 }}>
         {carregando ? <Carregando /> :
           lista.length === 0 ? <Vazio titulo="Nenhum mapa desenhado ainda." /> : (
-            <div className="lista-mapas">
-              {lista.map((m) => (
-                <Link key={m.id} to={`/mapas/${m.slug}`} className="mapa-cartao">
+            grupos.map((g) => (
+              <section key={g.id} className={`grupo-lista ${g.sem ? 'sem' : ''}`}>
+                {g.titulo && <h2>{g.titulo} <small>{g.itens.length}</small></h2>}
+                <div className="lista-mapas">
+                  {g.itens.map((m) => (
+                <Link key={`${g.id}-${m.id}`} to={`/mapas/${m.slug}`} className="mapa-cartao">
                   <div className="mapa-capa">
                     {admin && !m.publico && <span className="selo privado">Privado</span>}
                     {m.imagem_url
@@ -52,6 +71,8 @@ export default function Mapas() {
                 </Link>
               ))}
             </div>
+              </section>
+            ))
           )}
       </div>
     </div>

@@ -1099,3 +1099,48 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .botoes-topo { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
 .grade-pequena { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .tag.ativa:hover { color: #fff; border-color: var(--brilho); }
+
+/* ordenação e grupos */
+.barra-lista { display: flex; justify-content: center; margin: 0 0 22px; }
+.seletor-ordem { display: inline-flex; align-items: center; gap: 10px; font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-suave); }
+.seletor-ordem select { font: inherit; font-size: .9rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--texto-forte);
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: 999px; padding: 8px 34px 8px 14px; cursor: pointer; width: auto; }
+.grupo-lista { margin-bottom: 34px; }
+.grupo-lista > h2 { display: flex; align-items: baseline; gap: 10px; font-size: 1.5rem; margin: 0 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--borda); }
+.grupo-lista > h2 small { font-family: var(--fonte-texto, inherit); font-size: .8rem; font-weight: 700; color: var(--texto-suave); }
+.grupo-lista.sem > h2 { color: var(--texto-suave); }
+
+/* janela de escolha de tags */
+.tag-tirar { border: 0; background: none; color: inherit; font-size: 1rem; line-height: 1; padding: 0 0 0 4px; cursor: pointer; opacity: .8; }
+.tag-tirar:hover { opacity: 1; }
+.tag.tag-abrir { border-style: dashed; color: var(--texto-suave); }
+.janela-fundo { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+  background: rgba(10, 0, 20, .62); backdrop-filter: blur(4px); animation: janela-entra .15s ease-out; }
+@keyframes janela-entra { from { opacity: 0; } }
+.janela-tags { width: min(560px, 100%); max-height: min(720px, calc(100vh - 40px)); display: flex; flex-direction: column;
+  background: var(--fundo); border: 1px solid var(--borda); border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.45); overflow: hidden; }
+.janela-tags-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 10px; }
+.janela-tags-topo strong { display: block; font-family: var(--fonte-serif); font-size: 1.35rem; color: var(--texto-forte); }
+.janela-tags-topo small { color: var(--texto-suave); font-size: .82rem; }
+.janela-fechar { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto-forte); font-size: 1.3rem; cursor: pointer; }
+.janela-busca { display: flex; align-items: center; gap: 10px; margin: 0 20px 10px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--borda);
+  background: var(--superficie); color: var(--texto-suave); }
+.janela-busca:focus-within { border-color: var(--magia); }
+.janela-busca input { flex: 1; min-width: 0; border: 0 !important; background: none !important; padding: 12px 0 !important; box-shadow: none !important; outline: none; color: var(--texto-forte); }
+.janela-tags-lista { flex: 1; min-height: 120px; overflow-y: auto; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
+.janela-vazia { text-align: center; padding: 30px 10px; margin: 0; }
+.janela-tag { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border-radius: 14px; border: 1px solid transparent;
+  background: none; color: var(--texto-forte); text-align: left; font: inherit; cursor: pointer; }
+.janela-tag:hover { background: var(--superficie); }
+.janela-tag.marcada { background: color-mix(in srgb, var(--magia) 16%, transparent); border-color: color-mix(in srgb, var(--magia) 55%, transparent); }
+.janela-tag-foto { width: 52px; height: 52px; flex-shrink: 0; border-radius: 12px; overflow: hidden; display: grid; place-items: center;
+  background: var(--superficie-2); color: var(--brilho); }
+.janela-tag-foto img { width: 100%; height: 100%; object-fit: cover; }
+.janela-tag-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.janela-tag-texto strong { font-size: .95rem; }
+.janela-tag-texto em { font-style: normal; font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-suave); margin-left: 6px; }
+.janela-tag-texto small { font-size: .8rem; color: var(--texto-suave); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.janela-tag-marca { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--borda); display: grid; place-items: center; font-size: .85rem; font-weight: 800; }
+.janela-tag.marcada .janela-tag-marca { background: var(--magia); border-color: var(--magia); color: #fff; }
+.janela-tags-rodape { padding: 12px 20px 18px; border-top: 1px solid var(--borda); display: flex; justify-content: flex-end; }
+@media (max-width: 520px) { .janela-fundo { padding: 0; align-items: end; } .janela-tags { border-radius: 22px 22px 0 0; max-height: 88vh; } }

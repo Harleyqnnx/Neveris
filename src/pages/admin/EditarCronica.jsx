@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown'
 import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
 import { CATEGORIAS } from '../../lib/dados'
-import { criarSlug, enviarImagem, supabase } from '../../lib/supabase'
+import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = { titulo: '', slug: '', categoria: 'historia', resumo: '', conteudo: '', capa_url: '', publico: true }
 
@@ -20,7 +20,6 @@ export default function EditarCronica() {
   const [enviando, setEnviando] = useState(false)
   const [previa, setPrevia] = useState(false)
   const [msg, setMsg] = useState(null)
-  const slugManual = useRef(!novo)
   // numa crônica nova, a visibilidade segue a categoria até alguém mexer na chave
   const publicoManual = useRef(!novo)
   const inputCapa = useRef()
@@ -44,7 +43,6 @@ export default function EditarCronica() {
     const valor = e.target.type === 'checkbox' ? e.target.checked : e.target.value
     setC((a) => {
       const prox = { ...a, [campo]: valor }
-      if (campo === 'titulo' && !slugManual.current) prox.slug = criarSlug(valor)
       if (campo === 'publico') publicoManual.current = true
       if (campo === 'categoria' && !publicoManual.current) prox.publico = valor !== 'rascunho'
       return prox
@@ -74,7 +72,7 @@ export default function EditarCronica() {
     e.preventDefault()
     setSalvando(true); setMsg(null)
     const dados = {
-      titulo: c.titulo, slug: c.slug || criarSlug(c.titulo), categoria: c.categoria,
+      titulo: c.titulo, slug: (!novo && c.slug) ? c.slug : await slugLivre('cronicas', c.titulo, novo ? null : id), categoria: c.categoria,
       resumo: c.resumo || null, conteudo: c.conteudo || null, capa_url: c.capa_url || null, publico: c.publico,
     }
     const { data, error } = novo
@@ -82,7 +80,7 @@ export default function EditarCronica() {
       : await supabase.from('cronicas').update(dados).eq('id', id).select('id').single()
     if (error) {
       setSalvando(false)
-      return setMsg({ erro: true, texto: error.code === '23505' ? 'Já existe uma crônica com esse endereço (slug).' : error.message })
+      return setMsg({ erro: true, texto: error.code === '23505' ? 'Já existe outra crônica com esse título. Tente salvar de novo.' : error.message })
     }
     // atualiza os personagens ligados
     await supabase.from('cronica_personagens').delete().eq('cronica_id', data.id)
@@ -153,15 +151,9 @@ export default function EditarCronica() {
           </div>
 
           <div>
-            <div className="linha-campos">
-              <div className="campo">
-                <label htmlFor="titulo">Título *</label>
-                <input id="titulo" required value={c.titulo} onChange={mudar('titulo')} />
-              </div>
-              <div className="campo">
-                <label htmlFor="slug">Endereço (slug)</label>
-                <input id="slug" value={c.slug} onChange={(e) => { slugManual.current = true; mudar('slug')(e) }} />
-              </div>
+            <div className="campo">
+              <label htmlFor="titulo">Título *</label>
+              <input id="titulo" required value={c.titulo} onChange={mudar('titulo')} />
             </div>
             <div className="campo">
               <label htmlFor="resumo">Resumo</label>

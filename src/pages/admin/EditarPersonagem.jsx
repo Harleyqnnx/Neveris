@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
+import EscolherTags from '../../components/EscolherTags'
 import { TIPOS } from '../../lib/dados'
-import { criarSlug, enviarImagem, supabase } from '../../lib/supabase'
+import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = {
   nome: '', slug: '', tipo: 'escolhido', epiteto: '', resumo: '', historia: '',
@@ -24,13 +25,11 @@ export default function EditarPersonagem() {
   const [msg, setMsg] = useState(null)
   const [opcoesTag, setOpcoesTag] = useState([]) // criaturas e entidades do Bestiário
   const [tags, setTags] = useState([]) // ids das tags desta ficha
-  const [buscaTag, setBuscaTag] = useState('')
-  const slugManual = useRef(!novo)
   const inputRetrato = useRef()
   const inputGaleria = useRef()
 
   useEffect(() => {
-    supabase.from('personagens').select('id, nome, tipo, imagem_url').in('tipo', ['criatura', 'entidade']).order('nome')
+    supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto, especie').in('tipo', ['criatura', 'entidade']).order('nome')
       .then(({ data }) => setOpcoesTag(data || []))
     if (!novo) supabase.from('personagem_tags').select('tag_id').eq('personagem_id', id).then(({ data }) => setTags((data || []).map((x) => x.tag_id)))
   }, [id, novo])
@@ -47,7 +46,6 @@ export default function EditarPersonagem() {
     const valor = e.target.type === 'checkbox' ? e.target.checked : e.target.value
     setP((atual) => {
       const prox = { ...atual, [campo]: valor }
-      if (campo === 'nome' && !slugManual.current) prox.slug = criarSlug(valor)
       return prox
     })
   }
@@ -76,7 +74,8 @@ export default function EditarPersonagem() {
     const { id: _id, created_at, updated_at, cronica_personagens, ...campos } = p
     const dados = {
       ...campos,
-      slug: campos.slug || criarSlug(campos.nome),
+      // o endereço da página é criado sozinho a partir do nome e não muda depois
+      slug: (!novo && campos.slug) ? campos.slug : await slugLivre('personagens', campos.nome, novo ? null : id),
       ordem: Number(campos.ordem) || 0,
     }
     // campos de texto vazios viram null
@@ -88,7 +87,7 @@ export default function EditarPersonagem() {
       : await supabase.from('personagens').update(dados).eq('id', id).select('id').single()
     setSalvando(false)
     if (error) {
-      const texto = error.code === '23505' ? 'Já existe um personagem com esse endereço (slug). Troque o slug.' : error.message
+      const texto = error.code === '23505' ? 'Já existe outra ficha com esse nome. Tente salvar de novo.' : error.message
       return setMsg({ erro: true, texto })
     }
     // tags: só Escolhidos e personagens carregam tags
@@ -176,72 +175,27 @@ export default function EditarPersonagem() {
                 <input id="nome" required value={p.nome} onChange={mudar('nome')} />
               </div>
               <div className="campo">
-                <label>Onde aparece</label>
-                <div className="filtros" style={{ justifyContent: 'flex-start', margin: 0 }}>
-                  <button type="button" className={`filtro ${ehFicha ? 'ativo' : ''}`}
-                    onClick={() => setP((a) => ({ ...a, tipo: ['escolhido', 'personagem'].includes(a.tipo) ? a.tipo : 'escolhido' }))}>Escolhidos</button>
-                  <button type="button" className={`filtro ${!ehFicha ? 'ativo' : ''}`}
-                    onClick={() => setP((a) => ({ ...a, tipo: ['criatura', 'entidade'].includes(a.tipo) ? a.tipo : 'criatura' }))}>Bestiário</button>
-                </div>
+                <label htmlFor="tipo">Categoria</label>
+                <select id="tipo" value={p.tipo} onChange={mudar('tipo')}>
+                  {ehFicha ? (
+                    <>
+                      <option value="escolhido">Escolhido (jogado por alguém da mesa)</option>
+                      <option value="personagem">Personagem (do mestre)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="criatura">Criatura</option>
+                      <option value="entidade">Entidade</option>
+                    </>
+                  )}
+                </select>
               </div>
             </div>
+            {!ehFicha && <p className="suave" style={{ marginTop: -6 }}>Criaturas e entidades viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</p>}
+            {ehFicha && <EscolherTags opcoes={opcoesTag} marcadas={tags} onMudar={setTags} />}
             <div className="campo">
-              <label htmlFor="tipo">{ehFicha ? 'Categoria em Escolhidos' : 'Categoria no Bestiário'}</label>
-              <select id="tipo" value={p.tipo} onChange={mudar('tipo')}>
-                {ehFicha ? (
-                  <>
-                    <option value="escolhido">Escolhido (jogado por alguém da mesa)</option>
-                    <option value="personagem">Personagem (do mestre)</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="criatura">Criatura</option>
-                    <option value="entidade">Entidade</option>
-                  </>
-                )}
-              </select>
-              {!ehFicha && <small>Criaturas e entidades viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</small>}
-            </div>
-            {ehFicha && (
-              <div className="campo">
-                <label>Tags do Bestiário</label>
-                <small>Marque o que este personagem é. Ex.: a Calista tem a tag Kitsune.</small>
-                {opcoesTag.length === 0 ? (
-                  <p className="suave" style={{ margin: '6px 0 0' }}>
-                    Nenhuma criatura ou entidade ainda. <Link to="/admin/personagem/novo?tipo=criatura">Criar uma no Bestiário</Link>.
-                  </p>
-                ) : (
-                  <>
-                    {opcoesTag.length > 12 && (
-                      <input type="search" placeholder="Procurar tag" value={buscaTag} onChange={(e) => setBuscaTag(e.target.value)} aria-label="Procurar tag" style={{ marginTop: 6 }} />
-                    )}
-                    <div className="tags-escolha">
-                      {opcoesTag
-                        .filter((o) => tags.includes(o.id) || !buscaTag.trim() || o.nome.toLowerCase().includes(buscaTag.trim().toLowerCase()))
-                        .map((o) => {
-                          const marcada = tags.includes(o.id)
-                          return (
-                            <button key={o.id} type="button" className={`tag ${marcada ? 'ativa' : ''}`} aria-pressed={marcada}
-                              onClick={() => setTags((x) => (marcada ? x.filter((y) => y !== o.id) : [...x, o.id]))}>
-                              {marcada ? '✓ ' : '+ '}{o.nome}
-                            </button>
-                          )
-                        })}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-            <div className="linha-campos">
-              <div className="campo">
-                <label htmlFor="epiteto">Epíteto / título</label>
-                <input id="epiteto" placeholder="Ex.: A Guardiã de Lisboa" value={p.epiteto} onChange={mudar('epiteto')} />
-              </div>
-              <div className="campo">
-                <label htmlFor="slug">Endereço (slug)</label>
-                <input id="slug" value={p.slug} onChange={(e) => { slugManual.current = true; mudar('slug')(e) }} />
-                <small>#/personagem/{p.slug || '…'}</small>
-              </div>
+              <label htmlFor="epiteto">Epíteto / título</label>
+              <input id="epiteto" placeholder="Ex.: A Guardiã de Lisboa" value={p.epiteto} onChange={mudar('epiteto')} />
             </div>
             {p.tipo === 'escolhido' && (
               <div className="campo">
@@ -267,11 +221,6 @@ export default function EditarPersonagem() {
               <label htmlFor="historia">História</label>
               <small>Dá para usar formatação: **negrito**, *itálico*, ## Subtítulo, &gt; citação, --- para separar cenas.</small>
               <textarea id="historia" className="longo" value={p.historia} onChange={mudar('historia')} />
-            </div>
-            <div className="campo" style={{ maxWidth: 200 }}>
-              <label htmlFor="ordem">Ordem na lista</label>
-              <input id="ordem" type="number" value={p.ordem} onChange={mudar('ordem')} />
-              <small>Menor aparece primeiro.</small>
             </div>
           </div>
         </div>

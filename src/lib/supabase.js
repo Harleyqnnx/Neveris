@@ -28,3 +28,14 @@ export function criarSlug(texto) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '')
 }
+
+// Endereço (slug) gerado do nome, sem repetir um que já existe: "kitsune", "kitsune-2"…
+export async function slugLivre(tabela, texto, idAtual) {
+  const base = criarSlug(texto || '') || 'item'
+  const { data } = await supabase.from(tabela).select('id, slug').like('slug', `${base}%`)
+  const usados = new Set((data || []).filter((x) => x.id !== idAtual).map((x) => x.slug))
+  if (!usados.has(base)) return base
+  let n = 2
+  while (usados.has(`${base}-${n}`)) n++
+  return `${base}-${n}`
+}
