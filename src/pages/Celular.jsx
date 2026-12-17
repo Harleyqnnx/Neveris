@@ -136,13 +136,14 @@ export default function Celular() {
   const [apelidoEdit, setApelidoEdit] = useState('')
   const [salvandoApelido, setSalvandoApelido] = useState(false)
   const [msgPerfil, setMsgPerfil] = useState('')
+  const [fotoAmpliada, setFotoAmpliada] = useState(false)
   const fim = useRef(null)
   const abertaRef = useRef(null)
   abertaRef.current = aberta
   const configRef = useRef(config)
   configRef.current = config
 
-  const setConfig = (c) => { setConfigBruta(c); setAberta(null); setBusca(''); setNovaAberta(false); setPerfilAberto(false) }
+  const setConfig = (c) => { setConfigBruta(c); setAberta(null); setBusca(''); setNovaAberta(false); setPerfilAberto(false); setFotoAmpliada(false) }
   useEffect(() => guardar('neveris-celular', config), [config])
 
   // histórias = crônicas da categoria "História", com os personagens vinculados
@@ -437,14 +438,28 @@ export default function Celular() {
                     </div>
                   )}
 
+                  {perfilAberto && fotoAmpliada && eu.imagem_url && (
+                    <div className="foto-cheia" role="dialog" aria-label={`Foto de ${nomeChat(eu)}`} onClick={() => setFotoAmpliada(false)}>
+                      <div className="foto-cheia-topo">
+                        <strong>{nomeChat(eu)}</strong>
+                        <button onClick={() => setFotoAmpliada(false)} aria-label="Fechar a foto">✕</button>
+                      </div>
+                      <img src={eu.imagem_url} alt={nomeChat(eu)} />
+                    </div>
+                  )}
+
                   {perfilAberto && (
                     <div className="app-folha perfil-cel" role="dialog" aria-label="Perfil">
                       <div className="app-folha-topo">
                         <strong>Perfil</strong>
-                        <button onClick={() => setPerfilAberto(false)} aria-label="Fechar">✕</button>
+                        <button onClick={() => { setPerfilAberto(false); setFotoAmpliada(false) }} aria-label="Fechar">✕</button>
                       </div>
                       <div className="perfil-cel-corpo">
-                        <Avatar p={eu} tamanho={112} />
+                        {eu.imagem_url ? (
+                          <button className="foto-ampliar" onClick={() => setFotoAmpliada(true)} aria-label="Ver a foto ampliada">
+                            <Avatar p={eu} tamanho={112} />
+                          </button>
+                        ) : <Avatar p={eu} tamanho={112} />}
                         <strong className="perfil-cel-nome">{nomeChat(eu)}</strong>
                         <small>{mestre ? 'Mestre · ' : ''}{eu.nome} · {historia.titulo}</small>
 

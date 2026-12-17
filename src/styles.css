@@ -778,3 +778,16 @@ p { margin: 0 0 1em; }
 .perfil-cel-personas .persona-nome small { color: var(--texto-suave); font-weight: 500; font-size: .75rem; }
 /* nada no perfil encolhe: a tela rola em vez de cortar os botões */
 .perfil-cel-corpo > * { flex-shrink: 0; }
+
+/* Foto de perfil ampliada */
+.foto-ampliar { border: 0; padding: 0; background: none; cursor: zoom-in; border-radius: 50%; transition: transform .2s; }
+.foto-ampliar:hover { transform: scale(1.04); }
+.foto-cheia { position: absolute; inset: 0; z-index: 6; background: rgba(10, 0, 20, .96); display: flex; flex-direction: column;
+  cursor: zoom-out; animation: aparecer .2s ease-out; }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+.foto-cheia-topo { display: flex; align-items: center; justify-content: center; position: relative; padding: 14px 54px 10px; }
+.foto-cheia-topo strong { color: #F5E9E2; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foto-cheia-topo button { position: absolute; right: 14px; top: 10px; width: 34px; height: 34px; border-radius: 50%; border: 0;
+  background: rgba(245, 233, 226, .12); color: #F5E9E2; cursor: pointer; }
+.foto-cheia img { flex: 1; min-height: 0; width: 100%; object-fit: contain; padding: 0 0 30px; animation: crescer .25s ease-out; }
+@keyframes crescer { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
