@@ -599,3 +599,76 @@ p { margin: 0 0 1em; }
 .atalho:disabled, .botao:disabled { opacity: .55; cursor: default; transform: none; }
 .palco-varios.tremendo { animation: tremer .45s ease-in-out; }
 @keyframes tremer { 0%,100% { transform: none; } 25% { transform: translate(-6px, 2px) rotate(-4deg); } 50% { transform: translate(5px, -3px) rotate(3deg); } 75% { transform: translate(-3px, 1px) rotate(-2deg); } }
+
+/* ============ Celular ============ */
+.celular-layout { display: grid; grid-template-columns: 300px auto; gap: 40px; justify-content: center; align-items: start; padding-bottom: 90px; }
+@media (max-width: 860px) { .celular-layout { grid-template-columns: 1fr; justify-items: center; } .celular-controles { width: 100%; max-width: 420px; } }
+.celular-controles { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 90px; }
+@media (max-width: 860px) { .celular-controles { position: static; } }
+.cel-nome { width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: var(--raio-sm); border: 1px solid var(--borda); background: var(--fundo); }
+
+.celular { width: 380px; max-width: 100%; height: 780px; max-height: calc(100vh - 110px); min-height: 560px;
+  border-radius: 52px; padding: 12px; background: linear-gradient(145deg, #2D1036, #0d0019);
+  box-shadow: 0 0 0 2px #4E2357, 0 40px 80px -30px rgba(22, 0, 41, .7), inset 0 0 0 2px rgba(255,255,255,.06); }
+.celular-tela { position: relative; height: 100%; border-radius: 40px; overflow: hidden; display: flex; flex-direction: column;
+  background: var(--fundo);
+  background-image: radial-gradient(120% 60% at 20% 0%, color-mix(in srgb, var(--opal) 28%, transparent), transparent 60%),
+    radial-gradient(100% 50% at 100% 100%, color-mix(in srgb, var(--blood) 30%, transparent), transparent 60%); }
+.celular-status { display: flex; justify-content: space-between; align-items: center; padding: 14px 26px 6px; font-size: .8rem;
+  font-weight: 700; color: var(--texto-forte); position: relative; z-index: 2; }
+.celular-entalhe { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 108px; height: 28px; border-radius: 20px; background: #0d0019; }
+.celular-icones { letter-spacing: .5px; font-size: .68rem; }
+.celular-barra { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 9px;
+  background: var(--texto-forte); opacity: .5; }
+
+.app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.app-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 18px 12px; color: var(--brilho); }
+.app-topo strong { display: block; font-family: var(--fonte-serif); font-size: 1.55rem; color: var(--texto-forte); line-height: 1.1; }
+.app-topo small { display: block; color: var(--texto-suave); font-size: .78rem; }
+.app-busca { padding: 0 14px 10px; }
+.app-busca input { width: 100%; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--borda); background: var(--superficie); font-size: .9rem; }
+.app-lista { flex: 1; overflow-y: auto; padding: 0 8px 24px; }
+.app-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: 16px; background: none;
+  cursor: pointer; text-align: left; color: inherit; }
+.app-item:hover { background: color-mix(in srgb, var(--superficie) 80%, transparent); }
+.app-item-texto { flex: 1; min-width: 0; }
+.app-item-texto strong { display: block; color: var(--texto-forte); font-size: .95rem; }
+.app-item-texto small { display: block; color: var(--texto-suave); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-item-texto small.de-para { color: var(--destaque); font-weight: 600; }
+.app-item-meta { display: flex; flex-direction: column; align-items: end; gap: 4px; }
+.app-item-meta small { color: var(--texto-suave); font-size: .72rem; }
+.app-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--primaria); color: var(--primaria-texto);
+  font-size: .7rem; font-weight: 800; display: grid; place-items: center; }
+.app-vazio { text-align: center; color: var(--texto-suave); padding: 40px 24px; font-size: .9rem; }
+.cel-avatar { border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--superficie-2); }
+.cel-avatar.cel-letra { display: grid; place-items: center; font-family: var(--fonte-serif); font-weight: 700;
+  background: linear-gradient(135deg, var(--blood), var(--opal)); color: var(--linen); }
+
+.chat-topo { justify-content: flex-start; padding: 6px 12px 10px; border-bottom: 1px solid color-mix(in srgb, var(--borda) 70%, transparent);
+  background: color-mix(in srgb, var(--superficie) 70%, transparent); backdrop-filter: blur(10px); }
+.chat-topo strong { font-family: var(--fonte-texto); font-size: .98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-voltar { border: 0; background: none; font-size: 2rem; line-height: 1; color: var(--brilho); cursor: pointer; padding: 0 6px 4px 0; }
+.chat-apagar { border: 0; background: none; cursor: pointer; font-size: 1rem; opacity: .6; }
+.chat-apagar:hover { opacity: 1; }
+.chat-mensagens { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.chat-dia { align-self: center; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-suave);
+  background: color-mix(in srgb, var(--superficie) 80%, transparent); padding: 3px 10px; border-radius: 999px; margin: 8px 0; }
+.bolha { max-width: 78%; padding: 8px 12px 6px; border-radius: 18px; font-size: .92rem; line-height: 1.4; white-space: pre-wrap; word-break: break-word;
+  display: flex; flex-direction: column; animation: chegar .2s ease-out; }
+.bolha small { align-self: flex-end; font-size: .65rem; opacity: .65; margin-top: 2px; }
+.bolha.minha { align-self: flex-end; background: var(--primaria); color: var(--primaria-texto); border-bottom-right-radius: 6px; }
+.bolha.dele { align-self: flex-start; background: var(--superficie); color: var(--texto-forte); border: 1px solid color-mix(in srgb, var(--borda) 60%, transparent); border-bottom-left-radius: 6px; }
+@keyframes chegar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.chat-erro { margin: 0 12px 6px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--destaque) 18%, transparent); font-size: .8rem; }
+.chat-envio { display: flex; align-items: end; gap: 8px; padding: 8px 12px 26px; }
+.chat-envio textarea { flex: 1; resize: none; max-height: 110px; padding: 10px 14px; border-radius: 20px; border: 1px solid var(--borda);
+  background: var(--superficie); font-size: .92rem; line-height: 1.35; field-sizing: content; }
+.chat-envio textarea:focus { outline: none; border-color: var(--magia); }
+.chat-envio button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--primaria); color: var(--primaria-texto);
+  cursor: pointer; font-size: 1rem; flex-shrink: 0; }
+.chat-envio button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 480px) {
+  .celular { width: 100%; border-radius: 0; padding: 0; box-shadow: none; background: none; height: calc(100vh - 140px); max-height: none; }
+  .celular-tela { border-radius: 24px; border: 1px solid var(--borda); }
+  .celular-entalhe, .celular-barra { display: none; }
+}

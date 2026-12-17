@@ -34,6 +34,7 @@ export default function Layout() {
             <NavLink to="/cronicas">Crônicas</NavLink>
             <NavLink to="/mapas">Mapas</NavLink>
             <NavLink to="/dados">Dados</NavLink>
+            {admin && <NavLink to="/celular">Celular</NavLink>}
             {admin && <NavLink to="/admin">Painel</NavLink>}
           </nav>
           <div className="acoes-cabecalho">
