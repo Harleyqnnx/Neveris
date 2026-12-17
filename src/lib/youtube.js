@@ -19,7 +19,7 @@ export function carregarApiYouTube() {
 export function extrairPlaylist(texto) {
   const t = (texto || '').trim()
   if (!t) throw new Error('Cole o link de uma playlist do YouTube Music.')
-  if (/^[A-Za-z0-9_-]{10,80}$/.test(t)) return t
+  if (/^[A-Za-z0-9_-]{10,80}$/.test(t)) return validarId(t)
   let url
   try { url = new URL(t.startsWith('http') ? t : `https://${t}`) } catch { throw new Error('Esse link não parece válido.') }
   if (!/(^|\.)youtube\.com$|(^|\.)youtu\.be$/.test(url.hostname)) {
@@ -28,7 +28,15 @@ export function extrairPlaylist(texto) {
   const lista = url.searchParams.get('list')
   if (!lista) throw new Error('Esse link não é de uma playlist. Abra a playlist no YouTube Music e copie o link dela.')
   if (/^(LM|LL|WL)$/.test(lista)) throw new Error('Essa é uma lista pessoal (como "Músicas curtidas") e não pode ser tocada fora do YouTube. Use uma playlist pública ou não listada.')
-  return lista
+  return validarId(lista)
+}
+
+// IDs de playlist do YouTube têm pelo menos 18 caracteres (o mais comum é 34)
+function validarId(id) {
+  if (id.length < 18) {
+    throw new Error(`O link parece incompleto: o código da playlist ("${id}") está curto demais. No YouTube Music, abra a playlist, toque em Compartilhar → Copiar link e cole o link inteiro.`)
+  }
+  return id
 }
 
 export const ESTADO_YT = { FIM: 0, TOCANDO: 1, PAUSADO: 2, CARREGANDO: 3, PRONTO: 5 }

@@ -37,7 +37,8 @@ export default function TrilhaSonora({ admin, userId }) {
   const estadoRef = useRef(null)
   const listaCarregada = useRef(null)
   const desvioServidor = useRef(0) // hora do servidor - hora local (ms)
-  const controlei = useRef(false) // este navegador deu o último comando
+  const meuUltimoComando = useRef(null) // updated_at do último estado gravado por este navegador
+  const vigiaCarga = useRef(null)
   const bloqueadas = useRef(new Set())
   const gravarTimer = useRef(null)
   estadoRef.current = estado
@@ -71,7 +72,8 @@ export default function TrilhaSonora({ admin, userId }) {
     return () => { supabase.removeChannel(canal); clearInterval(t) }
   }, [carregarPlaylists])
 
-  const souControlador = () => admin && controlei.current && estadoRef.current?.controlador === userId
+  // só controla quem deu o último comando; se outra pessoa mudar a trilha, este navegador passa a só ouvir
+  const souControlador = () => admin && Boolean(meuUltimoComando.current) && estadoRef.current?.updated_at === meuUltimoComando.current
 
   // ponto da música em que todos deveriam estar agora
   function posicaoAlvo(est) {
@@ -94,6 +96,14 @@ export default function TrilhaSonora({ admin, userId }) {
     if (listaCarregada.current !== est.list_id) {
       listaCarregada.current = est.list_id
       p.loadPlaylist({ list: est.list_id, listType: 'playlist', index: est.indice, startSeconds: alvo })
+      // se em 12 s a playlist não tiver nenhuma faixa, o link está errado ou a playlist é privada
+      clearTimeout(vigiaCarga.current)
+      vigiaCarga.current = setTimeout(() => {
+        if (listaCarregada.current !== est.list_id) return
+        if (!(p.getPlaylist?.()?.length > 0)) {
+          setErro(`A playlist "${est.playlist_nome || 'escolhida'}" não carregou. O link pode estar incompleto, ou a playlist é privada. Confira no YouTube Music e salve de novo com o link completo.`)
+        }
+      }, 12000)
       if (!est.tocando) setTimeout(() => { if (!estadoRef.current?.tocando) p.pauseVideo() }, 1200)
       return
     }
@@ -129,13 +139,12 @@ export default function TrilhaSonora({ admin, userId }) {
 
   // ---------- comandos do mestre ----------
   async function comando({ list_id, nome, indice, posicao, tocando }) {
-    controlei.current = true
     setErro('')
     const { data, error } = await supabase.rpc('trilha_comando', {
       p_list_id: list_id, p_nome: nome, p_indice: indice, p_posicao: posicao, p_tocando: tocando,
     })
     if (error) { setErro('Não foi possível controlar a trilha: ' + error.message); return }
-    if (data) setEstado(data)
+    if (data) { meuUltimoComando.current = data.updated_at; setEstado(data) }
   }
 
   // o controlador grava o que acontece no player dele (troca de faixa, pausa pelo próprio player)
@@ -182,6 +191,10 @@ export default function TrilhaSonora({ admin, userId }) {
             },
             onStateChange: (ev) => {
               lerInfo()
+              if (ev.data === ESTADO_YT.TOCANDO) {
+                clearTimeout(vigiaCarga.current)
+                setErro((e) => (e.startsWith('A playlist') ? '' : e))
+              }
               if (ev.data === ESTADO_YT.TOCANDO || ev.data === ESTADO_YT.PAUSADO || ev.data === ESTADO_YT.FIM) gravarDoPlayer()
               // ouvinte: se o mestre pausou, não deixa tocar por conta própria
               if (ev.data === ESTADO_YT.TOCANDO && estadoRef.current && !estadoRef.current.tocando && !souControlador()) player.current.pauseVideo()
@@ -296,10 +309,10 @@ export default function TrilhaSonora({ admin, userId }) {
         {entrou && (
           <div className="trilha-agora">
             <div className="trilha-faixa">
-              <strong>{info.titulo || (temTrilha ? 'Carregando…' : 'Nada tocando')}</strong>
+              <strong>{info.titulo || (temTrilha ? (erro ? 'Não carregou' : 'Carregando…') : 'Nada tocando')}</strong>
               <small>
                 {temTrilha ? estado.playlist_nome : 'Sem playlist'}
-                {info.total > 0 && ` · faixa ${info.faixa} de ${info.total}`}
+                {info.total > 0 && info.faixa > 0 && ` · faixa ${info.faixa} de ${info.total}`}
               </small>
             </div>
             {admin && temTrilha && (
