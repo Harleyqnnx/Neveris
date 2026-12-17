@@ -680,3 +680,49 @@ p { margin: 0 0 1em; }
   background: none; color: var(--texto-suave); cursor: pointer; display: grid; place-items: center; touch-action: none;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .olhinho:hover, .olhinho:focus-visible { color: var(--texto-forte); background: var(--superficie-2); outline: none; }
+
+/* ============ Entrada do celular ============ */
+.entrada-cel { max-width: 640px; margin: 0 auto; text-align: center; background: var(--superficie); border: 1px solid var(--borda);
+  border-radius: var(--raio); padding: 34px 28px 30px; }
+.entrada-cel h2 { margin-bottom: 4px; }
+.entrada-cel > p { margin-bottom: 24px; }
+.entrada-passos { display: flex; gap: 6px; justify-content: center; margin-bottom: 22px; }
+.entrada-passos span { width: 34px; height: 4px; border-radius: 9px; background: var(--borda); }
+.entrada-passos span.feito { background: var(--brilho); }
+.entrada-voltar { display: block; margin: -10px 0 14px; border: 0; background: none; color: var(--destaque); font-weight: 700;
+  cursor: pointer; font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; }
+.entrada-lados { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 560px) { .entrada-lados { grid-template-columns: 1fr; } }
+.entrada-lado { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 18px; border-radius: var(--raio);
+  border: 1.5px solid var(--borda); background: var(--fundo); cursor: pointer; transition: border-color .2s, transform .2s; color: inherit; }
+.entrada-lado:hover { border-color: var(--brilho); transform: translateY(-3px); }
+.entrada-icone { font-size: 2rem; }
+.entrada-lado strong { font-family: var(--fonte-serif); font-size: 1.6rem; color: var(--texto-forte); }
+.entrada-lado small { color: var(--texto-suave); line-height: 1.45; }
+.entrada-lista { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.entrada-historia { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; border: 1px solid var(--borda);
+  background: var(--fundo); cursor: pointer; color: inherit; text-align: left; transition: border-color .2s; }
+.entrada-historia:hover { border-color: var(--brilho); }
+.entrada-historia strong { display: block; color: var(--texto-forte); font-family: var(--fonte-serif); font-size: 1.25rem; }
+.entrada-historia small { display: block; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entrada-capa { width: 64px; height: 64px; border-radius: 12px; overflow: hidden; flex-shrink: 0; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--blood), var(--opal)); color: var(--linen); }
+.entrada-capa img { width: 100%; height: 100%; object-fit: cover; }
+.entrada-personagens { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.entrada-personagem { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 10px; border-radius: 16px;
+  border: 1px solid var(--borda); background: var(--fundo); cursor: pointer; color: inherit; transition: border-color .2s, transform .2s; }
+.entrada-personagem:hover { border-color: var(--brilho); transform: translateY(-3px); }
+.entrada-personagem strong { color: var(--texto-forte); font-size: .95rem; line-height: 1.25; }
+.entrada-personagem small { color: var(--texto-suave); font-size: .75rem; line-height: 1.3; }
+
+.sessao-cel { display: flex; align-items: center; gap: 12px; }
+.sessao-cel small { display: block; color: var(--texto-suave); font-size: .8rem; }
+.sessao-cel strong { display: block; font-family: var(--fonte-serif); font-size: 1.3rem; color: var(--texto-forte); line-height: 1.2; }
+.rotulo-mini { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--texto-suave); margin-bottom: 8px; }
+.lista-personas { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; }
+.persona { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; border: 1px solid transparent;
+  background: none; cursor: pointer; color: inherit; text-align: left; }
+.persona-nome { flex: 1; font-weight: 600; font-size: .9rem; }
+.persona:hover { background: var(--superficie-2); }
+.persona.ativa { border-color: var(--brilho); background: var(--superficie-2); }
+.acoes-sessao { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--borda); }

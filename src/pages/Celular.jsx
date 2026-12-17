@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
+import { Carregando } from '../components/Comuns'
 import { supabase } from '../lib/supabase'
 
 const NOME_APP = 'Sussurro'
+const CONFIG_VAZIA = { modo: null, historiaId: null, euId: null }
 
 function ler(chave, padrao) {
   try { const v = localStorage.getItem(chave); return v === null ? padrao : JSON.parse(v) } catch { return padrao }
@@ -13,13 +16,12 @@ function guardar(chave, valor) {
 
 function hora(iso) {
   const d = new Date(iso)
-  const hoje = new Date()
-  if (d.toDateString() === hoje.toDateString()) return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  if (d.toDateString() === new Date().toDateString()) return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 }
 
-function Avatar({ p, nome, tamanho = 44 }) {
-  const texto = (p?.nome || nome || '?').trim()
+function Avatar({ p, tamanho = 44 }) {
+  const texto = (p?.nome || '?').trim()
   return p?.imagem_url
     ? <img className="cel-avatar" src={p.imagem_url} alt="" style={{ width: tamanho, height: tamanho }} />
     : <span className="cel-avatar cel-letra" style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.42 }}>{texto[0]?.toUpperCase()}</span>
@@ -31,10 +33,99 @@ function Relogio() {
   return <span>{agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
 }
 
+// ---------- Tela de entrada: lado → história → personagem ----------
+function Entrada({ config, setConfig, historias }) {
+  const historia = historias.find((h) => h.id === config.historiaId)
+  const passo = !config.modo ? 1 : !historia ? 2 : 3
+  const mestre = config.modo === 'mestre'
+  const opcoes = historia
+    ? historia.personagens.filter((p) => (mestre ? true : p.tipo === 'escolhido'))
+    : []
+
+  return (
+    <div className="entrada-cel">
+      <div className="entrada-passos" aria-label={`Passo ${passo} de 3`}>
+        {[1, 2, 3].map((n) => <span key={n} className={n <= passo ? 'feito' : ''} />)}
+      </div>
+
+      {passo === 1 && (
+        <>
+          <h2>Como você vai entrar?</h2>
+          <p className="suave">Escolha o seu lado da conversa.</p>
+          <div className="entrada-lados">
+            <button className="entrada-lado" onClick={() => setConfig({ ...CONFIG_VAZIA, modo: 'jogador' })}>
+              <span className="entrada-icone">🎭</span>
+              <strong>Jogador</strong>
+              <small>Escreve como o seu Escolhido e manda mensagem aos personagens da história.</small>
+            </button>
+            <button className="entrada-lado" onClick={() => setConfig({ ...CONFIG_VAZIA, modo: 'mestre' })}>
+              <span className="entrada-icone">👁</span>
+              <strong>Mestre</strong>
+              <small>Recebe as mensagens e responde como um personagem da história.</small>
+            </button>
+          </div>
+        </>
+      )}
+
+      {passo === 2 && (
+        <>
+          <button className="entrada-voltar" onClick={() => setConfig(CONFIG_VAZIA)}>← {mestre ? 'Mestre' : 'Jogador'}</button>
+          <h2>Qual história?</h2>
+          <p className="suave">Só aparecem os personagens vinculados à história escolhida.</p>
+          {historias.length === 0 ? (
+            <div className="aviso" style={{ textAlign: 'left' }}>
+              Ainda não há nenhuma crônica da categoria <strong>História</strong>. Crie uma no Painel e marque os personagens que fazem parte dela.
+              <div style={{ marginTop: 10 }}><Link to="/admin/cronica/novo" className="botao pequeno">+ Nova crônica</Link></div>
+            </div>
+          ) : (
+            <div className="entrada-lista">
+              {historias.map((h) => (
+                <button key={h.id} className="entrada-historia" onClick={() => setConfig({ ...config, historiaId: h.id, euId: null })}>
+                  <span className="entrada-capa">{h.capa_url ? <img src={h.capa_url} alt="" /> : <Estrela tamanho={22} />}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <strong>{h.titulo}</strong>
+                    <small>{h.personagens.length ? h.personagens.map((p) => p.nome).join(', ') : 'Nenhum personagem vinculado'}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {passo === 3 && (
+        <>
+          <button className="entrada-voltar" onClick={() => setConfig({ ...config, historiaId: null, euId: null })}>← {historia.titulo}</button>
+          <h2>{mestre ? 'Responder como quem?' : 'Qual Escolhido?'}</h2>
+          <p className="suave">{mestre
+            ? 'Você recebe as mensagens enviadas a esse personagem e responde por ele. Dá para trocar depois.'
+            : 'Você vai conversar com os outros personagens desta história.'}</p>
+          {opcoes.length === 0 ? (
+            <div className="aviso" style={{ textAlign: 'left' }}>
+              {mestre ? 'Esta história não tem personagens vinculados.' : 'Nenhum Escolhido está vinculado a esta história.'}{' '}
+              Abra a crônica no Painel e marque os personagens em “Personagens nesta crônica”.
+              <div style={{ marginTop: 10 }}><Link to={`/admin/cronica/${historia.id}`} className="botao pequeno">Editar “{historia.titulo}”</Link></div>
+            </div>
+          ) : (
+            <div className="entrada-personagens">
+              {opcoes.map((p) => (
+                <button key={p.id} className="entrada-personagem" onClick={() => setConfig({ ...config, euId: p.id })}>
+                  <Avatar p={p} tamanho={64} />
+                  <strong>{p.nome}</strong>
+                  {p.epiteto && <small>{p.epiteto}</small>}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function Celular() {
-  const [modo, setModo] = useState(() => ler('neveris-celular-modo', 'jogador')) // jogador | mestre
-  const [quem, setQuem] = useState(() => ler('neveris-celular-quem', { id: null, nome: '' })) // identidade do jogador
-  const [personagens, setPersonagens] = useState([])
+  const [config, setConfigBruta] = useState(() => ({ ...CONFIG_VAZIA, ...ler('neveris-celular', {}) }))
+  const [historias, setHistorias] = useState(null)
   const [conversas, setConversas] = useState([])
   const [naoLidas, setNaoLidas] = useState({})
   const [aberta, setAberta] = useState(null) // { conversa?, contato, remetente }
@@ -46,37 +137,57 @@ export default function Celular() {
   const fim = useRef(null)
   const abertaRef = useRef(null)
   abertaRef.current = aberta
+  const configRef = useRef(config)
+  configRef.current = config
 
-  useEffect(() => guardar('neveris-celular-modo', modo), [modo])
-  useEffect(() => guardar('neveris-celular-quem', quem), [quem])
+  const setConfig = (c) => { setConfigBruta(c); setAberta(null); setBusca('') }
+  useEffect(() => guardar('neveris-celular', config), [config])
 
-  const escolhidos = personagens.filter((p) => p.tipo === 'escolhido')
-  const temIdentidade = Boolean(quem.id || quem.nome.trim())
-
+  // histórias = crônicas da categoria "História", com os personagens vinculados
   useEffect(() => {
-    supabase.from('personagens').select('id, nome, tipo, imagem_url, epiteto').order('nome')
-      .then(({ data }) => setPersonagens(data || []))
+    supabase.from('cronicas')
+      .select('id, titulo, capa_url, cronica_personagens(personagens(id, nome, tipo, imagem_url, epiteto))')
+      .eq('categoria', 'historia').order('created_at', { ascending: false })
+      .then(({ data }) => setHistorias((data || []).map((h) => ({
+        ...h,
+        personagens: (h.cronica_personagens || []).map((l) => l.personagens).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome)),
+      }))))
   }, [])
 
+  const historia = historias?.find((h) => h.id === config.historiaId)
+  const eu = historia?.personagens.find((p) => p.id === config.euId)
+  const mestre = config.modo === 'mestre'
+  const pronto = Boolean(config.modo && historia && eu)
+
+  // se a história ou o personagem deixarem de existir, volta para a escolha
+  useEffect(() => {
+    if (!historias) return
+    if (config.historiaId && !historia) setConfigBruta((c) => ({ ...c, historiaId: null, euId: null }))
+    else if (config.euId && historia && !eu) setConfigBruta((c) => ({ ...c, euId: null }))
+  }, [historias, historia, eu, config.historiaId, config.euId])
+
   const carregarConversas = useCallback(async () => {
+    const c = configRef.current
+    if (!c.historiaId) { setConversas([]); return }
     const { data, error } = await supabase.from('conversas')
-      .select('*, contato:personagens!conversas_contato_id_fkey(id, nome, imagem_url), remetente:personagens!conversas_remetente_personagem_id_fkey(id, nome, imagem_url), mensagens(texto, lado, created_at)')
+      .select('*, mensagens(texto, lado, created_at)')
+      .eq('cronica_id', c.historiaId)
       .order('ultima_em', { ascending: false })
       .order('created_at', { referencedTable: 'mensagens', ascending: false })
       .limit(1, { referencedTable: 'mensagens' })
     if (error) { setErro(error.message); return }
     setConversas(data || [])
-    // conta as não lidas de cada lado
-    const ids = (data || []).map((c) => c.id)
+    const ids = (data || []).map((x) => x.id)
     if (!ids.length) { setNaoLidas({}); return }
     const { data: msgs } = await supabase.from('mensagens').select('conversa_id, lado, created_at')
       .in('conversa_id', ids).order('created_at', { ascending: false }).limit(3000)
     const mapa = {}
-    for (const c of data) mapa[c.id] = { jogador: 0, mestre: 0 }
+    for (const x of data) mapa[x.id] = { jogador: 0, mestre: 0 }
     for (const m of msgs || []) {
-      const c = data.find((x) => x.id === m.conversa_id)
-      if (m.lado === 'jogador' && m.created_at > c.visto_mestre_em) mapa[c.id].mestre++
-      if (m.lado === 'contato' && m.created_at > c.visto_jogador_em) mapa[c.id].jogador++
+      const conv = data.find((x) => x.id === m.conversa_id)
+      if (!conv) continue
+      if (m.lado === 'jogador' && m.created_at > conv.visto_mestre_em) mapa[conv.id].mestre++
+      if (m.lado === 'contato' && m.created_at > conv.visto_jogador_em) mapa[conv.id].jogador++
     }
     setNaoLidas(mapa)
   }, [])
@@ -85,13 +196,13 @@ export default function Celular() {
     carregarConversas()
     const t = setInterval(carregarConversas, 20000) // reserva, caso o tempo real caia
     return () => clearInterval(t)
-  }, [carregarConversas])
+  }, [carregarConversas, config.historiaId])
 
   const marcarVisto = useCallback(async (conversaId, lado) => {
     await supabase.from('conversas').update({ [lado === 'mestre' ? 'visto_mestre_em' : 'visto_jogador_em']: new Date().toISOString() }).eq('id', conversaId)
   }, [])
 
-  // tempo real: mensagens novas chegam sozinhas
+  // tempo real
   useEffect(() => {
     const canal = supabase.channel('celular-neveris')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagens' }, (ev) => {
@@ -99,35 +210,28 @@ export default function Celular() {
         const a = abertaRef.current
         if (a?.conversa?.id === m.conversa_id) {
           setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]))
-          const meuLado = ler('neveris-celular-modo', 'jogador')
-          if ((meuLado === 'mestre' && m.lado === 'jogador') || (meuLado === 'jogador' && m.lado === 'contato')) marcarVisto(m.conversa_id, meuLado)
+          const lado = configRef.current.modo
+          if ((lado === 'mestre' && m.lado === 'jogador') || (lado === 'jogador' && m.lado === 'contato')) marcarVisto(m.conversa_id, lado)
         }
         carregarConversas()
       })
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'conversas' }, () => carregarConversas())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversas' }, () => carregarConversas())
       .subscribe()
     return () => { supabase.removeChannel(canal) }
   }, [carregarConversas, marcarVisto])
 
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [mensagens, aberta])
 
-  // conversa do jogador atual com um contato (se já existir)
-  function conversaDoJogador(contatoId) {
-    return conversas.find((c) => c.contato_id === contatoId &&
-      (quem.id ? c.remetente_personagem_id === quem.id : !c.remetente_personagem_id && c.remetente_nome.toLowerCase() === quem.nome.trim().toLowerCase()))
-  }
+  const porId = (id) => historia?.personagens.find((p) => p.id === id)
 
-  async function abrir(contato, conversa) {
+  async function abrir(contato, conversa, remetente) {
     setErro(''); setTexto('')
-    const remetente = conversa
-      ? (conversa.remetente || { nome: conversa.remetente_nome })
-      : (quem.id ? personagens.find((p) => p.id === quem.id) : { nome: quem.nome.trim() })
     setAberta({ contato, conversa, remetente })
     setMensagens([])
     if (conversa) {
       const { data } = await supabase.from('mensagens').select('*').eq('conversa_id', conversa.id).order('created_at')
       setMensagens(data || [])
-      await marcarVisto(conversa.id, modo)
+      await marcarVisto(conversa.id, config.modo)
       carregarConversas()
     }
   }
@@ -140,21 +244,22 @@ export default function Celular() {
     let conversa = aberta.conversa
     if (!conversa) {
       const { data, error } = await supabase.from('conversas').insert({
+        cronica_id: historia.id,
         contato_id: aberta.contato.id,
-        remetente_personagem_id: quem.id || null,
-        remetente_nome: quem.id ? personagens.find((p) => p.id === quem.id)?.nome : quem.nome.trim(),
+        remetente_personagem_id: eu.id,
+        remetente_nome: eu.nome,
       }).select('*').single()
       if (error) { setErro(error.message); setEnviando(false); return }
       conversa = data
       setAberta((a) => ({ ...a, conversa }))
     }
-    const lado = modo === 'mestre' ? 'contato' : 'jogador'
+    const lado = mestre ? 'contato' : 'jogador'
     const { data: msg, error } = await supabase.from('mensagens').insert({ conversa_id: conversa.id, lado, texto: t }).select('*').single()
     setEnviando(false)
     if (error) { setErro('Não foi possível enviar: ' + error.message); return }
     setTexto('')
     setMensagens((lista) => (lista.some((x) => x.id === msg.id) ? lista : [...lista, msg]))
-    await marcarVisto(conversa.id, modo)
+    await marcarVisto(conversa.id, config.modo)
     carregarConversas()
   }
 
@@ -166,29 +271,30 @@ export default function Celular() {
     carregarConversas()
   }
 
-  function trocarModo(m) {
-    setModo(m); setAberta(null); setBusca('')
-    carregarConversas()
-  }
-
   // ---- listas ----
   const termo = busca.trim().toLowerCase()
-  const contatosJogador = useMemo(() => personagens
-    .filter((p) => p.id !== quem.id)
-    .filter((p) => !termo || p.nome.toLowerCase().includes(termo))
-    .map((p) => ({ p, conversa: conversaDoJogador(p.id) }))
-    .sort((a, b) => (b.conversa?.ultima_em || '').localeCompare(a.conversa?.ultima_em || '') || a.p.nome.localeCompare(b.p.nome)),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  [personagens, conversas, quem, termo])
 
-  const conversasMestre = conversas.filter((c) => !termo ||
-    c.contato?.nome.toLowerCase().includes(termo) || c.remetente_nome.toLowerCase().includes(termo))
+  // jogador: contatos = personagens da história, menos ele mesmo
+  const contatosJogador = useMemo(() => {
+    if (!historia || !eu || mestre) return []
+    return historia.personagens
+      .filter((p) => p.id !== eu.id && (!termo || p.nome.toLowerCase().includes(termo)))
+      .map((p) => ({ p, conversa: conversas.find((c) => c.contato_id === p.id && c.remetente_personagem_id === eu.id) }))
+      .sort((a, b) => (b.conversa?.ultima_em || '').localeCompare(a.conversa?.ultima_em || '') || a.p.nome.localeCompare(b.p.nome))
+  }, [historia, eu, mestre, conversas, termo])
 
-  const totalNaoLidas = Object.values(naoLidas).reduce((s, n) => s + (modo === 'mestre' ? n.mestre : 0), 0)
+  // mestre: conversas enviadas ao personagem que ele está interpretando
+  const conversasMestre = mestre && eu
+    ? conversas.filter((c) => c.contato_id === eu.id && (!termo || c.remetente_nome.toLowerCase().includes(termo)))
+    : []
+  // não lidas por personagem (para o mestre ver quem tem mensagem esperando)
+  const naoLidasPorPersonagem = {}
+  for (const c of conversas) naoLidasPorPersonagem[c.contato_id] = (naoLidasPorPersonagem[c.contato_id] || 0) + (naoLidas[c.id]?.mestre || 0)
 
-  // ---- chat aberto ----
-  const minhaMensagem = (m) => (modo === 'mestre' ? m.lado === 'contato' : m.lado === 'jogador')
-  const outro = aberta ? (modo === 'mestre' ? aberta.remetente : aberta.contato) : null
+  const minhaMensagem = (m) => (mestre ? m.lado === 'contato' : m.lado === 'jogador')
+  const outro = aberta ? (mestre ? aberta.remetente : aberta.contato) : null
+
+  if (historias === null) return <Carregando />
 
   return (
     <div className="container">
@@ -198,158 +304,157 @@ export default function Celular() {
         <p>Mande mensagens aos personagens de Neveris pelo {NOME_APP}. O mestre responde do outro lado, como o personagem.</p>
       </header>
 
-      <div className="celular-layout">
-        <aside className="celular-controles">
-          <div className="cartao-lateral">
-            <h3>De que lado você está?</h3>
-            <div className="trio" style={{ justifyContent: 'flex-start' }}>
-              <button className={`filtro ${modo === 'jogador' ? 'ativo' : ''}`} onClick={() => trocarModo('jogador')}>Jogador</button>
-              <button className={`filtro ${modo === 'mestre' ? 'ativo' : ''}`} onClick={() => trocarModo('mestre')}>
-                Mestre {totalNaoLidas > 0 && `(${totalNaoLidas})`}
-              </button>
-            </div>
-            <p className="suave" style={{ margin: '12px 0 0', fontSize: '.9rem' }}>
-              {modo === 'jogador'
-                ? 'Você escreve como o seu personagem e conversa com quem quiser.'
-                : 'Você vê todas as conversas e responde como o personagem que recebeu a mensagem.'}
-            </p>
-          </div>
-
-          {modo === 'jogador' && (
+      {!pronto ? (
+        <div style={{ paddingBottom: 90 }}>
+          <Entrada config={config} setConfig={setConfig} historias={historias} />
+        </div>
+      ) : (
+        <div className="celular-layout">
+          <aside className="celular-controles">
             <div className="cartao-lateral">
-              <h3>Quem é você?</h3>
-              <select value={quem.id || (quem.nome ? '__nome' : '')} onChange={(e) => {
-                const v = e.target.value
-                setAberta(null)
-                if (v === '__nome') setQuem({ id: null, nome: quem.id ? '' : quem.nome })
-                else if (!v) setQuem({ id: null, nome: '' })
-                else setQuem({ id: v, nome: '' })
-              }} aria-label="Escolha quem você é">
-                <option value="">Escolha…</option>
-                <optgroup label="Escolhidos">
-                  {escolhidos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-                </optgroup>
-                <option value="__nome">Outro nome…</option>
-              </select>
-              {!quem.id && (
-                <input className="cel-nome" placeholder="Ou digite um nome" value={quem.nome}
-                  onChange={(e) => { setAberta(null); setQuem({ id: null, nome: e.target.value }) }} aria-label="Seu nome" />
+              <div className="sessao-cel">
+                <Avatar p={eu} tamanho={52} />
+                <div>
+                  <small>{mestre ? 'Mestre, respondendo como' : 'Jogando como'}</small>
+                  <strong>{eu.nome}</strong>
+                  <small>em <em>{historia.titulo}</em></small>
+                </div>
+              </div>
+              {mestre && historia.personagens.length > 1 && (
+                <div style={{ marginTop: 16 }}>
+                  <span className="rotulo-mini">Responder como</span>
+                  <div className="lista-personas">
+                    {historia.personagens.map((p) => (
+                      <button key={p.id} className={`persona ${p.id === eu.id ? 'ativa' : ''}`} onClick={() => setConfig({ ...config, euId: p.id })}>
+                        <Avatar p={p} tamanho={28} />
+                        <span className="persona-nome">{p.nome}</span>
+                        {naoLidasPorPersonagem[p.id] > 0 && <span className="app-badge">{naoLidasPorPersonagem[p.id]}</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
-            </div>
-          )}
-        </aside>
-
-        {/* ---------- o celular ---------- */}
-        <div className="celular">
-          <div className="celular-tela">
-            <div className="celular-status">
-              <Relogio />
-              <span className="celular-entalhe" />
-              <span className="celular-icones">●●●● 5G ▮</span>
-            </div>
-
-            {!aberta ? (
-              <div className="app">
-                <div className="app-topo">
-                  <div>
-                    <strong>{NOME_APP}</strong>
-                    <small>{modo === 'mestre' ? 'Caixa do mestre' : temIdentidade ? `como ${quem.id ? personagens.find((p) => p.id === quem.id)?.nome || '…' : quem.nome}` : 'escolha quem você é'}</small>
-                  </div>
-                  <Estrela tamanho={18} />
-                </div>
-                <div className="app-busca">
-                  <input placeholder={modo === 'mestre' ? 'Buscar conversa' : 'Buscar contato'} value={busca} onChange={(e) => setBusca(e.target.value)} />
-                </div>
-
-                <div className="app-lista">
-                  {modo === 'jogador' && !temIdentidade && (
-                    <div className="app-vazio">Escolha um Escolhido ou digite um nome ao lado para começar.</div>
-                  )}
-                  {modo === 'jogador' && temIdentidade && contatosJogador.map(({ p, conversa }) => {
-                    const ult = conversa?.mensagens?.[0]
-                    const n = conversa ? naoLidas[conversa.id]?.jogador : 0
-                    return (
-                      <button key={p.id} className="app-item" onClick={() => abrir(p, conversa)}>
-                        <Avatar p={p} />
-                        <span className="app-item-texto">
-                          <strong>{p.nome}</strong>
-                          <small>{ult ? `${ult.lado === 'jogador' ? 'Você: ' : ''}${ult.texto}` : (p.epiteto || 'Toque para conversar')}</small>
-                        </span>
-                        <span className="app-item-meta">
-                          {ult && <small>{hora(ult.created_at)}</small>}
-                          {n > 0 && <span className="app-badge">{n}</span>}
-                        </span>
-                      </button>
-                    )
-                  })}
-                  {modo === 'mestre' && conversasMestre.length === 0 && (
-                    <div className="app-vazio">Nenhuma conversa ainda. Quando um jogador mandar mensagem, ela aparece aqui.</div>
-                  )}
-                  {modo === 'mestre' && conversasMestre.map((c) => {
-                    const ult = c.mensagens?.[0]
-                    const n = naoLidas[c.id]?.mestre
-                    return (
-                      <button key={c.id} className="app-item" onClick={() => abrir(c.contato, c)}>
-                        <Avatar p={c.contato} />
-                        <span className="app-item-texto">
-                          <strong>{c.contato?.nome}</strong>
-                          <small className="de-para">com {c.remetente_nome}</small>
-                          <small>{ult ? `${ult.lado === 'contato' ? 'Você: ' : ''}${ult.texto}` : '—'}</small>
-                        </span>
-                        <span className="app-item-meta">
-                          {ult && <small>{hora(ult.created_at)}</small>}
-                          {n > 0 && <span className="app-badge">{n}</span>}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
+              <div className="acoes-sessao">
+                <button className="botao pequeno secundario" onClick={() => setConfig({ ...config, euId: null })}>
+                  {mestre ? 'Trocar personagem' : 'Trocar Escolhido'}
+                </button>
+                <button className="botao pequeno secundario" onClick={() => setConfig({ ...config, historiaId: null, euId: null })}>Trocar história</button>
+                <button className="botao pequeno secundario" onClick={() => setConfig(CONFIG_VAZIA)}>Sair</button>
               </div>
-            ) : (
-              <div className="app chat">
-                <div className="app-topo chat-topo">
-                  <button className="chat-voltar" onClick={() => { setAberta(null); carregarConversas() }} aria-label="Voltar">‹</button>
-                  <Avatar p={outro?.id ? outro : null} nome={outro?.nome} tamanho={36} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <strong>{outro?.nome}</strong>
-                    <small>{modo === 'mestre' ? `você responde como ${aberta.contato.nome}` : 'online'}</small>
-                  </div>
-                  {aberta.conversa && <button className="chat-apagar" onClick={apagarConversa} aria-label="Apagar conversa" title="Apagar conversa">🗑</button>}
-                </div>
+            </div>
+          </aside>
 
-                <div className="chat-mensagens">
-                  {mensagens.length === 0 && (
-                    <div className="app-vazio">{modo === 'mestre' ? 'Sem mensagens.' : `Diga oi para ${aberta.contato.nome}.`}</div>
-                  )}
-                  {mensagens.map((m, i) => {
-                    const minha = minhaMensagem(m)
-                    const novoDia = i === 0 || new Date(m.created_at).toDateString() !== new Date(mensagens[i - 1].created_at).toDateString()
-                    return (
-                      <div key={m.id} style={{ display: 'contents' }}>
-                        {novoDia && <div className="chat-dia">{new Date(m.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</div>}
-                        <div className={`bolha ${minha ? 'minha' : 'dele'}`}>
-                          <span>{m.texto}</span>
-                          <small>{new Date(m.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small>
+          {/* ---------- o celular ---------- */}
+          <div className="celular">
+            <div className="celular-tela">
+              <div className="celular-status">
+                <Relogio />
+                <span className="celular-entalhe" />
+                <span className="celular-icones">●●●● 5G ▮</span>
+              </div>
+
+              {!aberta ? (
+                <div className="app">
+                  <div className="app-topo">
+                    <div>
+                      <strong>{NOME_APP}</strong>
+                      <small>{mestre ? `Caixa de ${eu.nome}` : `como ${eu.nome}`}</small>
+                    </div>
+                    <Estrela tamanho={18} />
+                  </div>
+                  <div className="app-busca">
+                    <input placeholder={mestre ? 'Buscar conversa' : 'Buscar contato'} value={busca} onChange={(e) => setBusca(e.target.value)} />
+                  </div>
+
+                  <div className="app-lista">
+                    {!mestre && contatosJogador.length === 0 && (
+                      <div className="app-vazio">Nenhum outro personagem nesta história.</div>
+                    )}
+                    {!mestre && contatosJogador.map(({ p, conversa }) => {
+                      const ult = conversa?.mensagens?.[0]
+                      const n = conversa ? naoLidas[conversa.id]?.jogador : 0
+                      return (
+                        <button key={p.id} className="app-item" onClick={() => abrir(p, conversa, eu)}>
+                          <Avatar p={p} />
+                          <span className="app-item-texto">
+                            <strong>{p.nome}</strong>
+                            <small>{ult ? `${ult.lado === 'jogador' ? 'Você: ' : ''}${ult.texto}` : (p.epiteto || 'Toque para conversar')}</small>
+                          </span>
+                          <span className="app-item-meta">
+                            {ult && <small>{hora(ult.created_at)}</small>}
+                            {n > 0 && <span className="app-badge">{n}</span>}
+                          </span>
+                        </button>
+                      )
+                    })}
+                    {mestre && conversasMestre.length === 0 && (
+                      <div className="app-vazio">Ninguém mandou mensagem para {eu.nome} nesta história ainda.</div>
+                    )}
+                    {mestre && conversasMestre.map((c) => {
+                      const ult = c.mensagens?.[0]
+                      const n = naoLidas[c.id]?.mestre
+                      const remetente = porId(c.remetente_personagem_id) || { nome: c.remetente_nome }
+                      return (
+                        <button key={c.id} className="app-item" onClick={() => abrir(eu, c, remetente)}>
+                          <Avatar p={remetente} />
+                          <span className="app-item-texto">
+                            <strong>{remetente.nome}</strong>
+                            <small>{ult ? `${ult.lado === 'contato' ? 'Você: ' : ''}${ult.texto}` : '—'}</small>
+                          </span>
+                          <span className="app-item-meta">
+                            {ult && <small>{hora(ult.created_at)}</small>}
+                            {n > 0 && <span className="app-badge">{n}</span>}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="app chat">
+                  <div className="app-topo chat-topo">
+                    <button className="chat-voltar" onClick={() => { setAberta(null); carregarConversas() }} aria-label="Voltar">‹</button>
+                    <Avatar p={outro} tamanho={36} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong>{outro?.nome}</strong>
+                      <small>{mestre ? `você responde como ${eu.nome}` : 'online'}</small>
+                    </div>
+                    {aberta.conversa && <button className="chat-apagar" onClick={apagarConversa} aria-label="Apagar conversa" title="Apagar conversa">🗑</button>}
+                  </div>
+
+                  <div className="chat-mensagens">
+                    {mensagens.length === 0 && (
+                      <div className="app-vazio">{mestre ? 'Sem mensagens.' : `Diga oi para ${aberta.contato.nome}.`}</div>
+                    )}
+                    {mensagens.map((m, i) => {
+                      const novoDia = i === 0 || new Date(m.created_at).toDateString() !== new Date(mensagens[i - 1].created_at).toDateString()
+                      return (
+                        <div key={m.id} style={{ display: 'contents' }}>
+                          {novoDia && <div className="chat-dia">{new Date(m.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</div>}
+                          <div className={`bolha ${minhaMensagem(m) ? 'minha' : 'dele'}`}>
+                            <span>{m.texto}</span>
+                            <small>{new Date(m.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small>
+                          </div>
                         </div>
-                      </div>
-                    )
-                  })}
-                  <div ref={fim} />
-                </div>
+                      )
+                    })}
+                    <div ref={fim} />
+                  </div>
 
-                {erro && <div className="chat-erro">{erro}</div>}
-                <form className="chat-envio" onSubmit={enviar}>
-                  <textarea rows={1} value={texto} placeholder="Mensagem" aria-label="Mensagem"
-                    onChange={(e) => setTexto(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }} />
-                  <button disabled={!texto.trim() || enviando} aria-label="Enviar">➤</button>
-                </form>
-              </div>
-            )}
-            <div className="celular-barra" />
+                  {erro && <div className="chat-erro">{erro}</div>}
+                  <form className="chat-envio" onSubmit={enviar}>
+                    <textarea rows={1} value={texto} placeholder="Mensagem" aria-label="Mensagem"
+                      onChange={(e) => setTexto(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }} />
+                    <button disabled={!texto.trim() || enviando} aria-label="Enviar">➤</button>
+                  </form>
+                </div>
+              )}
+              <div className="celular-barra" />
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }
