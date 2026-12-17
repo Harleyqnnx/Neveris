@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { HashRouter, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './lib/auth'
 import Layout from './components/Layout'
 import Inicio from './pages/Inicio'
@@ -24,7 +24,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route element={<Layout />}>
             <Route path="/" element={<Inicio />} />
             <Route path="/escolhidos" element={<ListaPersonagens tipo="escolhido" />} />
-            <Route path="/galeria" element={<ListaPersonagens tipo="galeria" />} />
+            <Route path="/bestiario" element={<ListaPersonagens tipo="bestiario" />} />
+            <Route path="/galeria" element={<Navigate to="/bestiario" replace />} />
             <Route path="/personagem/:slug" element={<Perfil />} />
             <Route path="/cronicas" element={<Cronicas />} />
             <Route path="/cronicas/:slug" element={<Leitura />} />

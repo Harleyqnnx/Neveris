@@ -30,7 +30,7 @@ export default function Layout() {
           <nav className={`nav ${menuAberto ? 'aberto' : ''}`}>
             <NavLink to="/" end>Início</NavLink>
             <NavLink to="/escolhidos">Escolhidos</NavLink>
-            <NavLink to="/galeria">Galeria</NavLink>
+            <NavLink to="/bestiario">Bestiário</NavLink>
             <NavLink to="/cronicas">Crônicas</NavLink>
             {admin && <NavLink to="/admin">Painel</NavLink>}
           </nav>

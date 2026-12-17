@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { CartaoPersonagem, Carregando, Vazio } from '../components/Comuns'
-import { TIPOS, useConsulta } from '../lib/dados'
+import { TIPOS_PLURAL, useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
 
 const TEXTOS = {
@@ -10,12 +11,16 @@ const TEXTOS = {
     titulo: 'Os Escolhidos',
     texto: 'Os personagens criados por nós para jogar Neveris. Cada ficha guarda quem são, de onde vieram e o que carregam.',
     vazio: 'Nenhum Escolhido revelado ainda.',
+    novo: '+ Adicionar Escolhido',
+    tipoNovo: 'escolhido',
   },
-  galeria: {
+  bestiario: {
     sobre: 'Habitantes',
-    titulo: 'Galeria',
+    titulo: 'Bestiário',
     texto: 'Mestres das academias, criaturas além do humano e entidades que caminham pela Terra de Neveris.',
-    vazio: 'A galeria ainda está vazia.',
+    vazio: 'O bestiário ainda está vazio.',
+    novo: '+ Adicionar ao Bestiário',
+    tipoNovo: 'personagem',
   },
 }
 
@@ -45,6 +50,9 @@ export default function ListaPersonagens({ tipo }) {
         <div className="sobretitulo"><Estrela tamanho={12} /> {t.sobre}</div>
         <h1>{t.titulo}</h1>
         <p>{t.texto}</p>
+        {admin && (
+          <Link to={`/admin/personagem/novo?tipo=${t.tipoNovo}`} className="botao" style={{ marginTop: 24 }}>{t.novo}</Link>
+        )}
       </header>
 
       {(dados?.length || 0) > 0 && (
@@ -53,11 +61,11 @@ export default function ListaPersonagens({ tipo }) {
             <input type="search" placeholder="Buscar por nome, espécie, academia…" value={busca}
               onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
           </div>
-          {tipo === 'galeria' && (
+          {tipo === 'bestiario' && (
             <div className="filtros">
               {['todos', 'personagem', 'criatura', 'entidade'].map((f) => (
                 <button key={f} className={`filtro ${filtro === f ? 'ativo' : ''}`} onClick={() => setFiltro(f)}>
-                  {f === 'todos' ? 'Todos' : `${TIPOS[f]}s`}
+                  {f === 'todos' ? 'Todos' : TIPOS_PLURAL[f]}
                 </button>
               ))}
             </div>

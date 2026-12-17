@@ -21,7 +21,7 @@ export default function Perfil() {
 
   const p = dados
   const ficha = [
-    ['Tipo', TIPOS[p.tipo]],
+    ['Tipo', p.tipo === 'escolhido' ? null : TIPOS[p.tipo]],
     ['Jogador', p.jogador],
     ['Espécie', p.especie],
     ['Academia', p.academia],
@@ -31,7 +31,7 @@ export default function Perfil() {
     ['Pronomes', p.pronomes],
   ].filter(([, v]) => v)
   const cronicas = (p.cronica_personagens || []).map((l) => l.cronicas).filter(Boolean)
-  const voltar = p.tipo === 'escolhido' ? ['/escolhidos', 'Escolhidos'] : ['/galeria', 'Galeria']
+  const voltar = p.tipo === 'escolhido' ? ['/escolhidos', 'Escolhidos'] : ['/bestiario', 'Bestiário']
 
   return (
     <div className="container">
@@ -70,7 +70,7 @@ export default function Perfil() {
 
           {p.imagens?.length > 0 && (
             <>
-              <h3 style={{ marginTop: '2em' }}>Galeria</h3>
+              <h3 style={{ marginTop: '2em' }}>Artes</h3>
               <div className="galeria-extra">
                 {p.imagens.map((url) => (
                   <button key={url} onClick={() => setAmpliada(url)} aria-label="Ampliar imagem">

@@ -22,7 +22,8 @@ export default function Painel() {
           <p className="suave" style={{ margin: 0 }}>Conectado como {sessao?.user?.email}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link to="/admin/personagem/novo" className="botao">+ Personagem</Link>
+          <Link to="/admin/personagem/novo?tipo=escolhido" className="botao">+ Escolhido</Link>
+          <Link to="/admin/personagem/novo?tipo=personagem" className="botao secundario">+ Bestiário</Link>
           <Link to="/admin/cronica/novo" className="botao secundario">+ Crônica</Link>
           <button className="botao secundario" onClick={() => supabase.auth.signOut()}>Sair</button>
         </div>
@@ -38,16 +39,16 @@ export default function Painel() {
       </div>
 
       {aba === 'personagens' && (personagens.carregando ? <Carregando /> :
-        !personagens.dados?.length ? <Vazio titulo="Nenhum personagem ainda.">Comece pelo botão “+ Personagem”.</Vazio> : (
+        !personagens.dados?.length ? <Vazio titulo="Nenhum personagem ainda.">Comece pelo botão “+ Escolhido” ou “+ Bestiário”.</Vazio> : (
           <div style={{ overflowX: 'auto' }}>
             <table className="tabela">
-              <thead><tr><th></th><th>Nome</th><th>Tipo</th><th>Visibilidade</th><th></th></tr></thead>
+              <thead><tr><th></th><th>Nome</th><th>Onde aparece</th><th>Visibilidade</th><th></th></tr></thead>
               <tbody>
                 {personagens.dados.map((p) => (
                   <tr key={p.id}>
                     <td>{p.imagem_url ? <img className="mini" src={p.imagem_url} alt="" /> : <div className="mini" />}</td>
                     <td><strong>{p.nome}</strong>{p.jogador && <div className="suave" style={{ fontSize: '.85rem' }}>Jogador: {p.jogador}</div>}</td>
-                    <td>{TIPOS[p.tipo]}</td>
+                    <td>{p.tipo === 'escolhido' ? 'Escolhidos' : `Bestiário · ${TIPOS[p.tipo]}`}</td>
                     <td><span className={`estado ${p.publico ? 'publico' : 'privado'}`}>{p.publico ? 'Público' : 'Privado'}</span></td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <Link to={`/personagem/${p.slug}`} className="botao pequeno secundario">Ver</Link>{' '}

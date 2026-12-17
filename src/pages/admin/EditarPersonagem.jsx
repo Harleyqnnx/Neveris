@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
 import { TIPOS } from '../../lib/dados'
@@ -15,7 +15,9 @@ export default function EditarPersonagem() {
   const { id } = useParams()
   const novo = id === 'novo'
   const navegar = useNavigate()
-  const [p, setP] = useState(VAZIO)
+  const [params] = useSearchParams()
+  const tipoInicial = TIPOS[params.get('tipo')] ? params.get('tipo') : 'escolhido'
+  const [p, setP] = useState({ ...VAZIO, tipo: tipoInicial })
   const [carregando, setCarregando] = useState(!novo)
   const [salvando, setSalvando] = useState(false)
   const [enviando, setEnviando] = useState(false)
@@ -98,7 +100,7 @@ export default function EditarPersonagem() {
       <div className="painel-topo">
         <div>
           <Link to="/admin" className="sobretitulo" style={{ textDecoration: 'none' }}>← Painel</Link>
-          <h2 style={{ margin: 0 }}>{novo ? 'Novo personagem' : p.nome || 'Editar personagem'}</h2>
+          <h2 style={{ margin: 0 }}>{novo ? (p.tipo === 'escolhido' ? 'Novo Escolhido' : 'Novo no Bestiário') : p.nome || 'Editar personagem'}</h2>
         </div>
         {!novo && <Link to={`/personagem/${p.slug}`} className="botao secundario">Ver página</Link>}
       </div>
@@ -120,7 +122,7 @@ export default function EditarPersonagem() {
             </div>
 
             <div className="campo">
-              <label>Galeria extra</label>
+              <label>Artes extras</label>
               <small>Outras artes, referências, versões.</small>
               <button type="button" className="botao pequeno secundario" onClick={() => inputGaleria.current.click()} disabled={enviando}>
                 {enviando ? 'Enviando…' : '+ Adicionar imagens'}
@@ -151,12 +153,25 @@ export default function EditarPersonagem() {
                 <input id="nome" required value={p.nome} onChange={mudar('nome')} />
               </div>
               <div className="campo">
-                <label htmlFor="tipo">Tipo</label>
-                <select id="tipo" value={p.tipo} onChange={mudar('tipo')}>
-                  {Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
+                <label>Onde aparece</label>
+                <div className="filtros" style={{ justifyContent: 'flex-start', margin: 0 }}>
+                  <button type="button" className={`filtro ${p.tipo === 'escolhido' ? 'ativo' : ''}`}
+                    onClick={() => setP((a) => ({ ...a, tipo: 'escolhido' }))}>Escolhidos</button>
+                  <button type="button" className={`filtro ${p.tipo !== 'escolhido' ? 'ativo' : ''}`}
+                    onClick={() => setP((a) => ({ ...a, tipo: a.tipo === 'escolhido' ? 'personagem' : a.tipo }))}>Bestiário</button>
+                </div>
               </div>
             </div>
+            {p.tipo !== 'escolhido' && (
+              <div className="campo">
+                <label htmlFor="tipo">Categoria no Bestiário</label>
+                <select id="tipo" value={p.tipo} onChange={mudar('tipo')}>
+                  <option value="personagem">Personagem</option>
+                  <option value="criatura">Criatura</option>
+                  <option value="entidade">Entidade</option>
+                </select>
+              </div>
+            )}
             <div className="linha-campos">
               <div className="campo">
                 <label htmlFor="epiteto">Epíteto / título</label>

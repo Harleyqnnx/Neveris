@@ -8,6 +8,13 @@ export const TIPOS = {
   entidade: 'Entidade',
 }
 
+export const TIPOS_PLURAL = {
+  escolhido: 'Escolhidos',
+  personagem: 'Personagens',
+  criatura: 'Criaturas',
+  entidade: 'Entidades',
+}
+
 export const CATEGORIAS = {
   historia: 'História',
   lore: 'Lore',

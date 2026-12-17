@@ -58,9 +58,9 @@ export default function Inicio() {
               <h3>Escolhidos</h3>
               <p>Os personagens que a mesa cria para viver a campanha. Cada um com sua origem, seu dom e seu destino.</p>
             </Link>
-            <Link to="/galeria" className="pilar" style={{ textDecoration: 'none' }}>
+            <Link to="/bestiario" className="pilar" style={{ textDecoration: 'none' }}>
               <div className="icone" style={{ background: 'var(--opal)' }}><Moldura /></div>
-              <h3>Galeria</h3>
+              <h3>Bestiário</h3>
               <p>Quem mais habita este mundo: mestres das academias, criaturas além do humano, entidades antigas.</p>
             </Link>
             <Link to="/cronicas" className="pilar" style={{ textDecoration: 'none' }}>
