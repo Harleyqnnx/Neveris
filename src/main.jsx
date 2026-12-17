@@ -8,6 +8,9 @@ import ListaPersonagens from './pages/ListaPersonagens'
 import Perfil from './pages/Perfil'
 import Cronicas from './pages/Cronicas'
 import Leitura from './pages/Leitura'
+import Mapas from './pages/Mapas'
+import Mapa from './pages/Mapa'
+import EditarMapa from './pages/admin/EditarMapa'
 import Entrar from './pages/Entrar'
 import Painel from './pages/admin/Painel'
 import EditarPersonagem from './pages/admin/EditarPersonagem'
@@ -29,11 +32,14 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="/personagem/:slug" element={<Perfil />} />
             <Route path="/cronicas" element={<Cronicas />} />
             <Route path="/cronicas/:slug" element={<Leitura />} />
+            <Route path="/mapas" element={<Mapas />} />
+            <Route path="/mapas/:slug" element={<Mapa />} />
             <Route path="/entrar" element={<Entrar />} />
             <Route element={<RotaAdmin />}>
               <Route path="/admin" element={<Painel />} />
               <Route path="/admin/personagem/:id" element={<EditarPersonagem />} />
               <Route path="/admin/cronica/:id" element={<EditarCronica />} />
+              <Route path="/admin/mapa/:id" element={<EditarMapa />} />
             </Route>
             <Route path="*" element={<NaoEncontrado />} />
           </Route>

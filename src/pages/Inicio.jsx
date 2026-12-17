@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Coroa, Estrela, Moldura, Pena } from '../components/Icones'
+import { Coroa, Estrela, Mapa, Moldura, Pena } from '../components/Icones'
 import { CartaoPersonagem } from '../components/Comuns'
 import { CATEGORIAS, formatarData, useConsulta } from '../lib/dados'
 
@@ -49,7 +49,7 @@ export default function Inicio() {
           <div className="secao-cabeca">
             <div>
               <div className="sobretitulo">O mundo</div>
-              <h2>Três portas para Neveris</h2>
+              <h2>Quatro portas para Neveris</h2>
             </div>
           </div>
           <div className="pilares">
@@ -67,6 +67,11 @@ export default function Inicio() {
               <div className="icone" style={{ background: 'var(--fae)' }}><Pena /></div>
               <h3>Crônicas</h3>
               <p>Histórias, rascunhos, ideias soltas e diários de sessão. Tudo o que já foi escrito sobre Neveris.</p>
+            </Link>
+            <Link to="/mapas" className="pilar" style={{ textDecoration: 'none' }}>
+              <div className="icone" style={{ background: 'var(--lobster)' }}><Mapa /></div>
+              <h3>Mapas</h3>
+              <p>A Terra redesenhada: territórios, academias e lugares que nenhum atlas comum registra.</p>
             </Link>
           </div>
         </div>

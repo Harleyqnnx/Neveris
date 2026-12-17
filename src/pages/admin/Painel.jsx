@@ -43,6 +43,8 @@ export default function Painel() {
   const cronicas = useConsulta((sb) =>
     sb.from('cronicas').select('id, titulo, slug, categoria, publico, created_at').order('created_at', { ascending: false }))
 
+  const mapas = useConsulta((sb) =>
+    sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico').order('ordem').order('titulo'))
   const escolhidos = (personagens.dados || []).filter((p) => p.tipo === 'escolhido')
   const bestiario = (personagens.dados || []).filter((p) => p.tipo !== 'escolhido')
 
@@ -50,11 +52,13 @@ export default function Painel() {
     ['escolhidos', 'Escolhidos', personagens.dados && escolhidos.length],
     ['bestiario', 'Bestiário', personagens.dados && bestiario.length],
     ['cronicas', 'Crônicas', cronicas.dados?.length],
+    ['mapas', 'Mapas', mapas.dados?.length],
   ]
   const NOVO = {
     escolhidos: ['/admin/personagem/novo?tipo=escolhido', '+ Novo Escolhido'],
     bestiario: ['/admin/personagem/novo?tipo=personagem', '+ Novo no Bestiário'],
     cronicas: ['/admin/cronica/novo', '+ Nova crônica'],
+    mapas: ['/admin/mapa/novo', '+ Novo mapa'],
   }
 
   return (
@@ -77,7 +81,30 @@ export default function Painel() {
         <Link to={NOVO[aba][0]} className="botao pequeno" style={{ marginLeft: 'auto', alignSelf: 'center', marginBottom: 6 }}>{NOVO[aba][1]}</Link>
       </div>
 
-      {aba !== 'cronicas' && (personagens.carregando ? <Carregando /> : (() => {
+      {aba === 'mapas' && (mapas.carregando ? <Carregando /> :
+        !mapas.dados?.length ? <Vazio titulo="Nenhum mapa ainda.">Use o botão “+ Novo mapa”.</Vazio> : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="tabela">
+              <thead><tr><th></th><th>Título</th><th>Região</th><th>Visibilidade</th><th></th></tr></thead>
+              <tbody>
+                {mapas.dados.map((m) => (
+                  <tr key={m.id}>
+                    <td>{m.imagem_url ? <img className="mini" src={m.imagem_url} alt="" /> : <div className="mini" />}</td>
+                    <td><strong>{m.titulo}</strong></td>
+                    <td>{m.regiao || '—'}</td>
+                    <td><Visibilidade publico={m.publico} /></td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <Link to={`/mapas/${m.slug}`} className="botao pequeno secundario">Ver</Link>{' '}
+                      <Link to={`/admin/mapa/${m.id}`} className="botao pequeno">Editar</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+
+      {(aba === 'escolhidos' || aba === 'bestiario') && (personagens.carregando ? <Carregando /> : (() => {
         const lista = aba === 'escolhidos' ? escolhidos : bestiario
         return lista.length === 0
           ? <Vazio titulo={aba === 'escolhidos' ? 'Nenhum Escolhido ainda.' : 'O Bestiário está vazio.'}>Use o botão “{NOVO[aba][1]}”.</Vazio>
