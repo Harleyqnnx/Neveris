@@ -207,7 +207,7 @@ export default function Celular() {
       const conv = data.find((x) => x.id === m.conversa_id)
       if (!conv) continue
       if (m.lado === 'jogador' && m.created_at > conv.visto_mestre_em) mapa[conv.id].mestre++
-      if (m.lado === 'contato' && m.created_at > conv.visto_jogador_em) mapa[conv.id].jogador++
+      if (m.lado === 'contato' && m.created_at > conv.visto_jogador_em && (!conv.oculta_jogador_em || m.created_at > conv.oculta_jogador_em)) mapa[conv.id].jogador++
     }
     setNaoLidas(mapa)
   }, [])
@@ -277,7 +277,10 @@ export default function Celular() {
     setMensagens([])
     setSelecionada(null); setPerfilOutro(false); setFotoVer(null); setRelogioAberto(false); descartarFoto()
     if (conversa) {
-      const { data } = await supabase.from('mensagens').select('*').eq('conversa_id', conversa.id).order('created_at')
+      let consulta = supabase.from('mensagens').select('*').eq('conversa_id', conversa.id).order('created_at')
+      // o jogador não vê o que veio antes de ele apagar a conversa
+      if (!mestre && conversa.oculta_jogador_em) consulta = consulta.gt('created_at', conversa.oculta_jogador_em)
+      const { data } = await consulta
       setMensagens(data || [])
       await marcarVisto(conversa.id, config.modo)
       carregarConversas()
@@ -380,8 +383,16 @@ export default function Celular() {
 
   async function apagarConversa() {
     if (!aberta?.conversa) return
-    if (!window.confirm('Apagar esta conversa e todas as mensagens? Isso não pode ser desfeito.')) return
-    await supabase.from('conversas').delete().eq('id', aberta.conversa.id)
+    if (mestre) {
+      // mestre: apaga a conversa de vez, para os dois lados
+      if (!window.confirm('Apagar esta conversa e todas as mensagens para os dois lados? Isso não pode ser desfeito.')) return
+      await supabase.from('conversas').delete().eq('id', aberta.conversa.id)
+    } else {
+      // jogador: some só do celular dele; o mestre continua vendo tudo
+      if (!window.confirm('Apagar esta conversa do seu celular? Do lado do mestre ela continua.')) return
+      const { error } = await supabase.rpc('ocultar_conversa_jogador', { p_conversa: aberta.conversa.id })
+      if (error) { setErro('Não foi possível apagar: ' + error.message); return }
+    }
     setAberta(null)
     carregarConversas()
   }
@@ -391,7 +402,9 @@ export default function Celular() {
 
   // jogador: conversas do seu Escolhido com personagens do Bestiário desta história
   const conversasJogador = !mestre && eu
-    ? conversas.filter((c) => c.remetente_personagem_id === eu.id && fichasMestre.some((p) => p.id === c.contato_id))
+    ? conversas.filter((c) => c.remetente_personagem_id === eu.id && fichasMestre.some((p) => p.id === c.contato_id)
+        // conversa apagada pelo jogador só volta se chegar mensagem nova
+        && (!c.oculta_jogador_em || c.ultima_em > c.oculta_jogador_em))
       .map((c) => ({ c, outro: porId(c.contato_id) }))
       .filter(({ outro: o }) => !termo || o.nome.toLowerCase().includes(termo))
     : []
@@ -611,7 +624,11 @@ export default function Celular() {
                         </svg>
                       </button>
                     )}
-                    {aberta.conversa && <button className="chat-apagar" onClick={apagarConversa} aria-label="Apagar conversa" title="Apagar conversa">🗑</button>}
+                    {aberta.conversa && (
+                      <button className="chat-apagar" onClick={apagarConversa}
+                        aria-label={mestre ? 'Apagar conversa para os dois lados' : 'Apagar conversa do seu celular'}
+                        title={mestre ? 'Apagar conversa (para os dois lados)' : 'Apagar conversa (só do seu celular)'}>🗑</button>
+                    )}
                   </div>
 
                   <div className="chat-mensagens">
