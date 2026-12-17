@@ -120,7 +120,7 @@ export function criarDado(lados, corHex, variante, apenas = null) {
   const rotulos = rotulosPara(lados === 100 ? 10 : lados, faces.length, variante)
   // o dado só leva um número: o que define o dado (vitrine) ou o resultado (rolagem)
   if (apenas !== null && !rotulos.includes(apenas)) rotulos[0] = apenas
-  const corTexto = luminancia(corHex) > 0.6 ? '#160029' : '#F5E9E2'
+  const corTexto = luminancia(corHex) > 0.6 ? '#120E18' : '#F6ECDD'
 
   const grupo = new THREE.Group()
   const corpo = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({

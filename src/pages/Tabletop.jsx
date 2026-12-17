@@ -12,8 +12,8 @@ const Mesa3D = lazy(() => import('../components/Mesa3D'))
 const carregarFisicos = () => import('../lib/dados3d')
 const LADOS_3D = [4, 6, 8, 10, 12, 20, 100]
 
-// cor única dos dados: Fruto Feérico, da paleta de Neveris
-const COR_DADO = '#D97352'
+// cor única dos dados: Solar Flare, da paleta de Neveris
+const COR_DADO = '#E07A2E'
 
 const ATALHOS = [
   { nome: 'Atributo', desc: '4d6, 3 maiores', formula: '4d6kh3' },

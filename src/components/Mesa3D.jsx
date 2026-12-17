@@ -38,14 +38,14 @@ export default function Mesa3D({ dados, rolagemId, cor, vitrine = false, onFim, 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200)
 
-    scene.add(new THREE.HemisphereLight('#F5E9E2', '#2D1036', 1.1))
+    scene.add(new THREE.HemisphereLight('#F6ECDD', '#3B2A3F', 1.1))
     const sol = new THREE.DirectionalLight('#ffffff', 2.2)
     sol.position.set(5, 14, 7)
     sol.castShadow = true
     sol.shadow.mapSize.set(1024, 1024)
     Object.assign(sol.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 })
     scene.add(sol)
-    const magia = new THREE.PointLight('#8A74D6', 30, 30)
+    const magia = new THREE.PointLight('#A397A8', 30, 30)
     magia.position.set(-7, 5, -3)
     scene.add(magia)
 

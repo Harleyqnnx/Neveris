@@ -54,22 +54,22 @@ export default function Inicio() {
           </div>
           <div className="pilares">
             <Link to="/escolhidos" className="pilar" style={{ textDecoration: 'none' }}>
-              <div className="icone" style={{ background: 'var(--blood)' }}><Coroa /></div>
+              <div className="icone" style={{ background: 'var(--plum)' }}><Coroa /></div>
               <h3>Escolhidos</h3>
               <p>Os personagens que a mesa cria para viver a campanha. Cada um com sua origem, seu dom e seu destino.</p>
             </Link>
             <Link to="/bestiario" className="pilar" style={{ textDecoration: 'none' }}>
-              <div className="icone" style={{ background: 'var(--opal)' }}><Moldura /></div>
+              <div className="icone" style={{ background: 'var(--amethyst)' }}><Moldura /></div>
               <h3>Bestiário</h3>
               <p>Quem mais habita este mundo: criaturas além do humano e entidades antigas.</p>
             </Link>
             <Link to="/cronicas" className="pilar" style={{ textDecoration: 'none' }}>
-              <div className="icone" style={{ background: 'var(--fae)' }}><Pena /></div>
+              <div className="icone" style={{ background: 'var(--flare)' }}><Pena /></div>
               <h3>Crônicas</h3>
               <p>Histórias, rascunhos, ideias soltas e diários de sessão. Tudo o que já foi escrito sobre Neveris.</p>
             </Link>
             <Link to="/mapas" className="pilar" style={{ textDecoration: 'none' }}>
-              <div className="icone" style={{ background: 'var(--lobster)' }}><Mapa /></div>
+              <div className="icone" style={{ background: 'var(--ember)' }}><Mapa /></div>
               <h3>Mapas</h3>
               <p>A Terra redesenhada: territórios, academias e lugares que nenhum atlas comum registra.</p>
             </Link>
