@@ -4,6 +4,7 @@ import { Estrela } from '../components/Icones'
 import { LADOS, rolarFormula } from '../lib/rolagem'
 import { useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
+import { Link } from 'react-router-dom'
 import TrilhaSonora from '../components/TrilhaSonora'
 import VisorMapa from '../components/VisorMapa'
 
@@ -48,11 +49,10 @@ function formulaDaMesa(mesa, mod) {
 
 // mapas lado a lado com a trilha e os dados; cada um escolhe o que quer ver
 function MapasDaMesa({ admin }) {
-  const { dados } = useConsulta((sb) =>
+  const { dados, carregando } = useConsulta((sb) =>
     sb.from('mapas').select('id, titulo, regiao, imagem_url').not('imagem_url', 'is', null).order('ordem').order('titulo'), [admin])
   const mapas = dados || []
   const [escolhido, setEscolhido] = useState(() => ler('neveris-tabletop-mapa', null))
-  if (!mapas.length) return null
   const atual = mapas.find((m) => m.id === escolhido) || mapas[0]
   function escolher(id) { setEscolhido(id); guardar('neveris-tabletop-mapa', id) }
   return (
@@ -68,14 +68,22 @@ function MapasDaMesa({ admin }) {
             ))}
           </div>
         )}
-        <VisorMapa key={atual.id} src={atual.imagem_url} alt={atual.titulo} />
+        {atual ? (
+          <VisorMapa key={atual.id} src={atual.imagem_url} alt={atual.titulo} />
+        ) : (
+          <div className="tabletop-mapa-vazio">
+            <p>{carregando ? 'Carregando mapas…' : 'Nenhum mapa com imagem ainda.'}</p>
+            {!carregando && admin && <Link to="/admin/mapa/novo" className="botao pequeno">+ Adicionar um mapa</Link>}
+            {!carregando && !admin && <small>Quando o mestre adicionar um mapa, ele aparece aqui.</small>}
+          </div>
+        )}
       </section>
     </>
   )
 }
 
 export default function Tabletop() {
-  const { admin, sessao } = useAuth()
+  const { admin } = useAuth()
   const [mesa, setMesa] = useState({ 20: 1 })
   const [mod, setMod] = useState(0)
   const [corId, setCorId] = useState(() => ler('neveris-dados-cor', 'fae'))
@@ -166,7 +174,7 @@ export default function Tabletop() {
         <p>A trilha sonora, o mapa e os dados da sessão, no mesmo lugar.</p>
       </header>
 
-      <TrilhaSonora admin={admin} userId={sessao?.user?.id} />
+      <TrilhaSonora />
 
       <MapasDaMesa admin={admin} />
 

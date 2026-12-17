@@ -942,7 +942,9 @@ p { margin: 0 0 1em; }
 .trilha-player { position: relative; aspect-ratio: 16 / 9; min-height: 200px; border-radius: 16px; overflow: hidden;
   background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--opal) 35%, transparent), transparent 60%),
     radial-gradient(circle at 80% 80%, color-mix(in srgb, var(--blood) 45%, transparent), transparent 60%), var(--midnight); }
-.trilha-player > div, .trilha-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.trilha-host { position: absolute; z-index: 5; border-radius: 16px; overflow: hidden; background: #000; }
+.trilha-host.escondido { position: fixed; right: 0; bottom: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; z-index: -1; }
+.trilha-host iframe { display: block; width: 100%; height: 100%; border: 0; }
 .trilha-portao { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   text-align: center; padding: 20px; color: #F5E9E2; }
 .trilha-portao p { margin: 0; }
@@ -1021,3 +1023,39 @@ li.atual .trilha-fx-texto strong { color: var(--brilho); font-weight: 800; }
 .tabletop-mapas-escolha button[aria-pressed="true"] { background: var(--primaria); border-color: var(--primaria); color: var(--primaria-texto); }
 .tabletop-mapas-escolha img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 .tabletop-mapas .visor-area { height: min(70vh, 640px); }
+
+/* Tabletop: modos, pesquisa e aviso */
+.trilha-controles { flex-wrap: wrap; justify-content: flex-end; }
+.trilha-controles button.modo { width: 34px; height: 34px; color: var(--texto-suave); background: transparent; }
+.trilha-controles button.modo.ligado { color: var(--brilho); border-color: color-mix(in srgb, var(--brilho) 60%, transparent);
+  background: color-mix(in srgb, var(--brilho) 12%, transparent); }
+.trilha-modos-info { display: flex; gap: 8px; color: var(--brilho); }
+.trilha-modo-texto { grid-column: 1 / -1; margin: -4px 0 0; font-size: .78rem; color: var(--texto-suave); }
+.trilha-segue { margin: 0; font-size: .78rem; color: var(--texto-suave); }
+.trilha-busca { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--borda);
+  background: var(--superficie); color: var(--texto-suave); margin-bottom: 6px; }
+.trilha-busca:focus-within { border-color: var(--magia); }
+.trilha-busca input { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; font-size: .9rem; color: var(--texto-forte); outline: none; }
+.trilha-busca input::-webkit-search-cancel-button { display: none; }
+.trilha-busca button { border: 0; background: none; color: var(--texto-suave); cursor: pointer; display: grid; place-items: center; padding: 4px; }
+.tabletop-mapa-vazio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 260px; padding: 30px;
+  border-radius: var(--raio); border: 1px dashed var(--borda); background: var(--superficie); text-align: center; }
+.tabletop-mapa-vazio p { margin: 0; color: var(--texto-forte); font-weight: 600; }
+.tabletop-mapa-vazio small { color: var(--texto-suave); }
+
+/* pop-up da música fora do Tabletop */
+.trilha-mini { position: fixed; z-index: 60; right: 18px; bottom: 18px; width: min(380px, calc(100vw - 24px)); display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 14px; border-radius: 18px; background: var(--superficie); border: 1px solid var(--borda); box-shadow: 0 18px 40px rgba(0,0,0,.35);
+  animation: mini-entra .25s ease-out; }
+@keyframes mini-entra { from { transform: translateY(16px); opacity: 0; } }
+.trilha-mini-icone { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--superficie-2); color: var(--brilho); }
+.trilha-mini-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.trilha-mini-texto strong { font-size: .88rem; color: var(--texto-forte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trilha-mini-texto small { font-size: .74rem; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trilha-mini-botoes { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.trilha-mini-botoes button, .trilha-mini-botoes a { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--borda); background: var(--fundo);
+  color: var(--texto-forte); display: grid; place-items: center; cursor: pointer; }
+.trilha-mini-botoes button:hover, .trilha-mini-botoes a:hover { border-color: var(--brilho); }
+.trilha-mini-botoes .principal { width: 38px; height: 38px; background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); }
+.trilha-mini-botoes .fechar:hover { color: var(--destaque); border-color: var(--destaque); }
+@media (max-width: 480px) { .trilha-mini { right: 12px; bottom: 12px; } }
