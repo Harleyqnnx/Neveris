@@ -10,6 +10,7 @@ export default function Entrar() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [verSenha, setVerSenha] = useState(false)
 
   if (!carregando && admin) return <Navigate to="/admin" replace />
 
@@ -43,7 +44,21 @@ export default function Entrar() {
           </div>
           <div className="campo">
             <label htmlFor="senha">Senha</label>
-            <input id="senha" type="password" autoComplete="current-password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
+            <div className="campo-senha">
+              <input id="senha" type={verSenha ? 'text' : 'password'} autoComplete="current-password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
+              {/* mostra a senha só enquanto o olhinho estiver pressionado */}
+              <button type="button" className="olhinho" aria-label="Segure para ver a senha" title="Segure para ver a senha"
+                onPointerDown={(e) => { e.preventDefault(); setVerSenha(true) }}
+                onPointerUp={() => setVerSenha(false)} onPointerLeave={() => setVerSenha(false)} onPointerCancel={() => setVerSenha(false)}
+                onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setVerSenha(true) } }}
+                onKeyUp={() => setVerSenha(false)} onBlur={() => setVerSenha(false)} onContextMenu={(e) => e.preventDefault()}>
+                {verSenha ? (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /><path d="M3 3l18 18" /></svg>
+                )}
+              </button>
+            </div>
           </div>
           <button className="botao" style={{ width: '100%' }} disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
         </form>
