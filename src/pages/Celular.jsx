@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { Carregando } from '../components/Comuns'
-import { supabase } from '../lib/supabase'
+import { BUCKET, enviarImagem, supabase } from '../lib/supabase'
 
 const NOME_APP = 'Sussurro'
 const CONFIG_VAZIA = { modo: null, historiaId: null, euId: null }
@@ -137,6 +137,11 @@ export default function Celular() {
   const [salvandoApelido, setSalvandoApelido] = useState(false)
   const [msgPerfil, setMsgPerfil] = useState('')
   const [fotoAmpliada, setFotoAmpliada] = useState(false)
+  const [fotoVer, setFotoVer] = useState(null) // { url, titulo } foto aberta em tela cheia no chat
+  const [selecionada, setSelecionada] = useState(null) // mensagem com o menu "Apagar" aberto
+  const [perfilOutro, setPerfilOutro] = useState(false) // perfil de quem está do outro lado
+  const [fotoPendente, setFotoPendente] = useState(null) // { arquivo, previa } antes de enviar
+  const inputFoto = useRef(null)
   const fim = useRef(null)
   const abertaRef = useRef(null)
   abertaRef.current = aberta
@@ -149,7 +154,7 @@ export default function Celular() {
   // histórias = crônicas da categoria "História", com os personagens vinculados
   useEffect(() => {
     supabase.from('cronicas')
-      .select('id, titulo, capa_url, cronica_personagens(personagens(id, nome, tipo, imagem_url, epiteto))')
+      .select('id, titulo, capa_url, cronica_personagens(personagens(id, nome, slug, tipo, imagem_url, epiteto))')
       .eq('categoria', 'historia').order('created_at', { ascending: false })
       .then(({ data }) => setHistorias((data || []).map((h) => ({
         ...h,
@@ -178,7 +183,7 @@ export default function Celular() {
     supabase.from('celular_perfis').select('personagem_id, apelido').eq('cronica_id', c.historiaId)
       .then(({ data: ps }) => setApelidos(Object.fromEntries((ps || []).map((x) => [x.personagem_id, x.apelido]))))
     const { data, error } = await supabase.from('conversas')
-      .select('*, mensagens(texto, lado, created_at)')
+      .select('*, mensagens(texto, lado, created_at, imagem_url, apagada)')
       .eq('cronica_id', c.historiaId)
       .order('ultima_em', { ascending: false })
       .order('created_at', { referencedTable: 'mensagens', ascending: false })
@@ -223,6 +228,10 @@ export default function Celular() {
         }
         carregarConversas()
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'mensagens' }, (ev) => {
+        setMensagens((lista) => lista.map((x) => (x.id === ev.new.id ? { ...x, ...ev.new } : x)))
+        carregarConversas()
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversas' }, () => carregarConversas())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'celular_perfis' }, () => carregarConversas())
       .subscribe()
@@ -258,6 +267,7 @@ export default function Celular() {
     setErro(''); setTexto('')
     setAberta({ contato, conversa, remetente })
     setMensagens([])
+    setSelecionada(null); setPerfilOutro(false); setFotoVer(null); descartarFoto()
     if (conversa) {
       const { data } = await supabase.from('mensagens').select('*').eq('conversa_id', conversa.id).order('created_at')
       setMensagens(data || [])
@@ -266,10 +276,25 @@ export default function Celular() {
     }
   }
 
+  function escolherFoto(e) {
+    const arq = e.target.files?.[0]
+    e.target.value = ''
+    if (!arq) return
+    if (!arq.type.startsWith('image/')) { setErro('Escolha um arquivo de imagem.'); return }
+    if (arq.size > 10 * 1024 * 1024) { setErro('A foto passa de 10 MB. Escolha uma menor.'); return }
+    descartarFoto()
+    setErro('')
+    setFotoPendente({ arquivo: arq, previa: URL.createObjectURL(arq) })
+  }
+
+  function descartarFoto() {
+    setFotoPendente((f) => { if (f) URL.revokeObjectURL(f.previa); return null })
+  }
+
   async function enviar(e) {
     e?.preventDefault()
     const t = texto.trim()
-    if (!t || !aberta || enviando) return
+    if ((!t && !fotoPendente) || !aberta || enviando) return
     setEnviando(true); setErro('')
     let conversa = aberta.conversa
     if (!conversa) {
@@ -283,13 +308,35 @@ export default function Celular() {
       conversa = data
       setAberta((a) => ({ ...a, conversa }))
     }
+    let imagem_url = null
+    if (fotoPendente) {
+      try { imagem_url = await enviarImagem(fotoPendente.arquivo, 'celular') }
+      catch (err) { setErro('Não foi possível enviar a foto: ' + err.message); setEnviando(false); return }
+    }
     const lado = mestre ? 'contato' : 'jogador'
-    const { data: msg, error } = await supabase.from('mensagens').insert({ conversa_id: conversa.id, lado, texto: t }).select('*').single()
+    const { data: msg, error } = await supabase.from('mensagens')
+      .insert({ conversa_id: conversa.id, lado, texto: t || null, imagem_url }).select('*').single()
     setEnviando(false)
     if (error) { setErro('Não foi possível enviar: ' + error.message); return }
     setTexto('')
+    descartarFoto()
     setMensagens((lista) => (lista.some((x) => x.id === msg.id) ? lista : [...lista, msg]))
     await marcarVisto(conversa.id, config.modo)
+    carregarConversas()
+  }
+
+  // apaga para os dois lados; no lugar fica "Mensagem apagada"
+  async function apagarMensagem(m) {
+    if (!window.confirm('Apagar esta mensagem para todos? No lugar vai aparecer "Mensagem apagada".')) return
+    setSelecionada(null)
+    const { error } = await supabase.from('mensagens')
+      .update({ apagada: true, texto: null, imagem_url: null, apagada_em: new Date().toISOString() }).eq('id', m.id)
+    if (error) { setErro('Não foi possível apagar: ' + error.message); return }
+    if (m.imagem_url) {
+      const caminho = m.imagem_url.split(`/object/public/${BUCKET}/`)[1]
+      if (caminho) supabase.storage.from(BUCKET).remove([decodeURIComponent(caminho)])
+    }
+    setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, apagada: true, texto: null, imagem_url: null } : x)))
     carregarConversas()
   }
 
@@ -401,7 +448,7 @@ export default function Celular() {
                           <span className="app-item-texto">
                             <strong>{nomeChat(o)}</strong>
                             {mestre && apelidos[o.id] && <small className="nome-real">{o.nome}</small>}
-                            <small>{ult ? `${ult.lado === meuLado ? 'Você: ' : ''}${ult.texto}` : '—'}</small>
+                            <small className={ult?.apagada ? 'previa-apagada' : ''}>{ult ? `${ult.lado === meuLado ? 'Você: ' : ''}${ult.apagada ? 'Mensagem apagada' : ult.texto || 'Foto'}` : '—'}</small>
                           </span>
                           <span className="app-item-meta">
                             {ult && <small>{hora(ult.created_at)}</small>}
@@ -501,11 +548,13 @@ export default function Celular() {
                 <div className="app chat">
                   <div className="app-topo chat-topo">
                     <button className="chat-voltar" onClick={() => { setAberta(null); carregarConversas() }} aria-label="Voltar">‹</button>
-                    <Avatar p={outro} tamanho={36} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong>{nomeChat(outro)}</strong>
-                      <small>{mestre ? `${apelidos[outro?.id] ? outro.nome + ' · ' : ''}você responde como ${nomeChat(eu)}` : 'online'}</small>
-                    </div>
+                    <button className="chat-quem" onClick={() => setPerfilOutro(true)} aria-label={`Ver o perfil de ${nomeChat(outro)}`}>
+                      <Avatar p={outro} tamanho={36} />
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <strong>{nomeChat(outro)}</strong>
+                        <small>{mestre ? `${apelidos[outro?.id] ? outro.nome + ' · ' : ''}você responde como ${nomeChat(eu)}` : 'toque para ver o perfil'}</small>
+                      </span>
+                    </button>
                     {aberta.conversa && <button className="chat-apagar" onClick={apagarConversa} aria-label="Apagar conversa" title="Apagar conversa">🗑</button>}
                   </div>
 
@@ -518,10 +567,29 @@ export default function Celular() {
                       return (
                         <div key={m.id} style={{ display: 'contents' }}>
                           {novoDia && <div className="chat-dia">{new Date(m.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</div>}
-                          <div className={`bolha ${minhaMensagem(m) ? 'minha' : 'dele'}`}>
-                            <span>{m.texto}</span>
+                          <div
+                            className={`bolha ${minhaMensagem(m) ? 'minha' : 'dele'} ${m.apagada ? 'apagada' : ''} ${m.imagem_url ? 'com-foto' : ''} ${selecionada === m.id ? 'selecionada' : ''}`}
+                            onClick={() => { if (minhaMensagem(m) && !m.apagada) setSelecionada((x) => (x === m.id ? null : m.id)) }}
+                          >
+                            {m.apagada ? (
+                              <span className="texto-apagada">Mensagem apagada</span>
+                            ) : (
+                              <>
+                                {m.imagem_url && (
+                                  <img className="bolha-foto" src={m.imagem_url} alt="Foto enviada" loading="lazy"
+                                    onClick={(e) => { e.stopPropagation(); setFotoVer({ url: m.imagem_url, titulo: minhaMensagem(m) ? 'Você' : nomeChat(outro) }) }} />
+                                )}
+                                {m.texto && <span>{m.texto}</span>}
+                              </>
+                            )}
                             <small>{new Date(m.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small>
                           </div>
+                          {selecionada === m.id && (
+                            <div className="bolha-acoes">
+                              <button onClick={() => apagarMensagem(m)}>Apagar mensagem</button>
+                              <button onClick={() => setSelecionada(null)}>Cancelar</button>
+                            </div>
+                          )}
                         </div>
                       )
                     })}
@@ -529,12 +597,60 @@ export default function Celular() {
                   </div>
 
                   {erro && <div className="chat-erro">{erro}</div>}
+                  {fotoPendente && (
+                    <div className="foto-pendente">
+                      <img src={fotoPendente.previa} alt="Foto escolhida" />
+                      <span>{enviando ? 'Enviando foto…' : 'Foto pronta. Escreva uma legenda se quiser.'}</span>
+                      {!enviando && <button onClick={descartarFoto} aria-label="Tirar a foto">✕</button>}
+                    </div>
+                  )}
                   <form className="chat-envio" onSubmit={enviar}>
-                    <textarea rows={1} value={texto} placeholder="Mensagem" aria-label="Mensagem"
+                    <button type="button" className="chat-anexo" onClick={() => inputFoto.current?.click()} disabled={enviando} aria-label="Mandar foto" title="Mandar foto">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="15" rx="3" /><circle cx="12" cy="12.5" r="3.5" /><path d="M8 5l1.5-2h5L16 5" />
+                      </svg>
+                    </button>
+                    <input ref={inputFoto} type="file" accept="image/*" hidden onChange={escolherFoto} />
+                    <textarea rows={1} value={texto} placeholder={fotoPendente ? 'Legenda (opcional)' : 'Mensagem'} aria-label="Mensagem"
                       onChange={(e) => setTexto(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }} />
-                    <button disabled={!texto.trim() || enviando} aria-label="Enviar">➤</button>
+                    <button disabled={(!texto.trim() && !fotoPendente) || enviando} aria-label="Enviar">➤</button>
                   </form>
+
+                  {perfilOutro && outro && (
+                    <div className="app-folha perfil-cel" role="dialog" aria-label={`Perfil de ${nomeChat(outro)}`}>
+                      <div className="app-folha-topo">
+                        <strong>Perfil</strong>
+                        <button onClick={() => setPerfilOutro(false)} aria-label="Fechar">✕</button>
+                      </div>
+                      <div className="perfil-cel-corpo">
+                        {outro.imagem_url ? (
+                          <button className="foto-ampliar" onClick={() => setFotoVer({ url: outro.imagem_url, titulo: nomeChat(outro) })} aria-label="Ver a foto ampliada">
+                            <Avatar p={outro} tamanho={112} />
+                          </button>
+                        ) : <Avatar p={outro} tamanho={112} />}
+                        <strong className="perfil-cel-nome">{nomeChat(outro)}</strong>
+                        {mestre && apelidos[outro.id] && <small>{outro.nome}</small>}
+                        {outro.epiteto && <p className="perfil-cel-recado">{outro.epiteto}</p>}
+                        <small>{outro.tipo === 'escolhido' ? 'Escolhido' : 'Personagem'} · {historia.titulo}</small>
+                        {outro.slug && (
+                          <div className="perfil-cel-opcoes">
+                            <a href={`#/personagem/${outro.slug}`} target="_blank" rel="noreferrer">Ver ficha completa</a>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {fotoVer && (
+                    <div className="foto-cheia" role="dialog" aria-label="Foto" onClick={() => setFotoVer(null)}>
+                      <div className="foto-cheia-topo">
+                        <strong>{fotoVer.titulo}</strong>
+                        <button onClick={() => setFotoVer(null)} aria-label="Fechar a foto">✕</button>
+                      </div>
+                      <img src={fotoVer.url} alt="" />
+                    </div>
+                  )}
                 </div>
               )}
               <div className="celular-barra" />

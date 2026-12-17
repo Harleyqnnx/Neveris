@@ -791,3 +791,35 @@ p { margin: 0 0 1em; }
   background: rgba(245, 233, 226, .12); color: #F5E9E2; cursor: pointer; }
 .foto-cheia img { flex: 1; min-height: 0; width: 100%; object-fit: contain; padding: 0 0 30px; animation: crescer .25s ease-out; }
 @keyframes crescer { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Chat: perfil do outro, fotos e mensagens apagadas */
+.chat-quem { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0;
+  cursor: pointer; text-align: left; color: inherit; }
+.chat-quem strong { display: block; font-size: .98rem; color: var(--texto-forte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-quem small { display: block; color: var(--texto-suave); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bolha { cursor: default; position: relative; }
+.bolha.minha:not(.apagada) { cursor: pointer; }
+.bolha.selecionada { outline: 2px solid var(--brilho); outline-offset: 2px; }
+.bolha.com-foto { padding: 5px 5px 6px; }
+.bolha.com-foto > span { padding: 4px 7px 0; }
+.bolha.com-foto > small { padding-right: 6px; }
+.bolha-foto { display: block; width: 100%; max-width: 230px; max-height: 300px; object-fit: cover; border-radius: 14px; cursor: zoom-in; }
+.bolha.apagada { background: transparent !important; color: var(--texto-suave) !important; border: 1px dashed var(--borda) !important; }
+.texto-apagada { font-style: italic; opacity: .85; }
+.texto-apagada::before { content: '⊘ '; font-style: normal; }
+.previa-apagada { font-style: italic; }
+.bolha-acoes { align-self: flex-end; display: flex; gap: 6px; margin: -2px 0 4px; animation: chegar .15s ease-out; }
+.bolha-acoes button { border: 1px solid var(--borda); background: var(--superficie); color: var(--texto-forte); border-radius: 999px;
+  padding: 5px 12px; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.bolha-acoes button:first-child { color: var(--destaque); border-color: color-mix(in srgb, var(--destaque) 50%, var(--borda)); }
+.chat-anexo { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--borda) !important; background: var(--superficie) !important;
+  color: var(--texto-suave) !important; display: grid; place-items: center; }
+.chat-anexo:hover { color: var(--texto-forte) !important; }
+.foto-pendente { display: flex; align-items: center; gap: 10px; margin: 0 12px 4px; padding: 6px; border-radius: 14px;
+  background: var(--superficie); border: 1px solid var(--borda); font-size: .78rem; color: var(--texto-suave); }
+.foto-pendente img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; }
+.foto-pendente span { flex: 1; }
+.foto-pendente button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--superficie-2); color: var(--texto-forte); cursor: pointer; }
+.perfil-cel-recado { font-family: var(--fonte-serif); font-style: italic; font-size: 1.1rem; color: var(--texto-forte); margin: 6px 0 2px; }
+.perfil-cel-opcoes a { display: block; padding: 13px; text-align: center; font-weight: 600; color: var(--texto-forte); text-decoration: none; }
+.perfil-cel-opcoes a:hover { background: var(--superficie-2); }
