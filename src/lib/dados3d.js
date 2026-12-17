@@ -107,32 +107,6 @@ function texturaTexto(texto, cor) {
 }
 
 // brilho percebido da cor (em sRGB, como o olho vê)
-// Número sorteado: disco brilhante com o número escuro por cima
-const DESTAQUE = { normal: '#F5E9E2', sucesso: '#E9B949', falha: '#D44D5C' }
-export function texturaDestaque(texto, tipo = 'normal') {
-  const chave = `destaque|${texto}|${tipo}`
-  if (cacheTextura.has(chave)) return cacheTextura.get(chave)
-  const tam = 256
-  const cv = document.createElement('canvas'); cv.width = cv.height = tam
-  const ctx = cv.getContext('2d')
-  const cor = DESTAQUE[tipo] || DESTAQUE.normal
-  const brilho = ctx.createRadialGradient(tam / 2, tam / 2, tam * 0.3, tam / 2, tam / 2, tam / 2)
-  brilho.addColorStop(0, cor); brilho.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = brilho; ctx.fillRect(0, 0, tam, tam)
-  ctx.fillStyle = cor
-  ctx.beginPath(); ctx.arc(tam / 2, tam / 2, tam * 0.36, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = tipo === 'falha' ? '#F5E9E2' : '#160029'
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-  ctx.font = `700 ${texto.length >= 2 ? 104 : 132}px 'Cormorant Garamond', Georgia, serif`
-  ctx.fillText(texto, tam / 2, tam / 2 + 7)
-  if (texto === '6' || texto === '9') ctx.fillRect(tam / 2 - 26, tam / 2 + 56, 52, 9)
-  const t = new THREE.CanvasTexture(cv)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
-  cacheTextura.set(chave, t)
-  return t
-}
-
 function luminancia(hex) {
   const n = parseInt(hex.replace('#', ''), 16)
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
@@ -144,7 +118,7 @@ export function criarDado(lados, corHex, variante, apenas = null) {
   const geo = geometriaBase(lados === 100 ? 10 : lados)
   const faces = extrairFaces(geo)
   const rotulos = rotulosPara(lados === 100 ? 10 : lados, faces.length, variante)
-  // modo vitrine: só a face do número que define o dado (ex.: "20" no d20)
+  // o dado só leva um número: o que define o dado (vitrine) ou o resultado (rolagem)
   if (apenas !== null && !rotulos.includes(apenas)) rotulos[0] = apenas
   const corTexto = luminancia(corHex) > 0.6 ? '#160029' : '#F5E9E2'
 
@@ -204,8 +178,7 @@ export function dadosFisicos(grupos) {
         lista.push({ lados: 100, variante: 'dezenas', rotulo: String(Math.floor(v / 10) * 10).padStart(2, '0'), mantido: d.mantido })
         lista.push({ lados: 100, variante: 'unidades', rotulo: String(v % 10), mantido: d.mantido })
       } else {
-        const destaque = g.lados === 20 ? (d.v === 20 ? 'sucesso' : d.v === 1 ? 'falha' : 'normal') : 'normal'
-        lista.push({ lados: g.lados, rotulo: String(d.v), mantido: d.mantido, destaque })
+        lista.push({ lados: g.lados, rotulo: String(d.v), mantido: d.mantido })
       }
     }
   }
