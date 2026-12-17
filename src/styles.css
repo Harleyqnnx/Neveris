@@ -1059,3 +1059,12 @@ li.atual .trilha-fx-texto strong { color: var(--brilho); font-weight: 800; }
 .trilha-mini-botoes .principal { width: 38px; height: 38px; background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); }
 .trilha-mini-botoes .fechar:hover { color: var(--destaque); border-color: var(--destaque); }
 @media (max-width: 480px) { .trilha-mini { right: 12px; bottom: 12px; } }
+
+/* Tabletop: mesa de dados em cima; controles ao lado do histórico */
+.dados-layout { grid-template-columns: minmax(0, 1fr); padding-bottom: 0; }
+.dados-baixo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: stretch; margin-top: 26px; padding-bottom: 90px; }
+@media (max-width: 900px) { .dados-baixo { grid-template-columns: minmax(0, 1fr); } }
+.dados-controles { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+.dados-baixo .dados-lateral { position: static; min-width: 0; }
+.dados-baixo .dados-lateral .cartao-lateral:last-child { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.dados-baixo .historico { flex: 1; max-height: 560px; }

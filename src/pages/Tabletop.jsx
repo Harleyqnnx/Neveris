@@ -13,17 +13,8 @@ const Mesa3D = lazy(() => import('../components/Mesa3D'))
 const carregarFisicos = () => import('../lib/dados3d')
 const LADOS_3D = [4, 6, 8, 10, 12, 20, 100]
 
-// Cores de dado tiradas da paleta de Neveris
-const CORES = [
-  { id: 'fae', nome: 'Fruto Feérico', cor: '#D97352' },
-  { id: 'opala', nome: 'Opala', cor: '#7B63C9' },
-  { id: 'sangue', nome: 'Pacto de Sangue', cor: '#B3243F' },
-  { id: 'amendoa', nome: 'Seda de Amêndoa', cor: '#E3B5A4' },
-  { id: 'vinho', nome: 'Ameixa', cor: '#773344' },
-  { id: 'ouro', nome: 'Ouro', cor: '#D9A441' },
-  { id: 'espinho', nome: 'Coroa de Espinhos', cor: '#5A2D74' },
-  { id: 'lua', nome: 'Luar', cor: '#9FB7D9' },
-]
+// cor única dos dados: Fruto Feérico, da paleta de Neveris
+const COR_DADO = '#D97352'
 
 const ATALHOS = [
   { nome: 'Atributo', desc: '4d6, 3 maiores', formula: '4d6kh3' },
@@ -86,7 +77,6 @@ export default function Tabletop() {
   const { admin } = useAuth()
   const [mesa, setMesa] = useState({ 20: 1 })
   const [mod, setMod] = useState(0)
-  const [corId, setCorId] = useState(() => ler('neveris-dados-cor', 'fae'))
   const [quem, setQuem] = useState(() => ler('neveris-dados-quem', ''))
   const [formula, setFormula] = useState('')
   const [erro, setErro] = useState('')
@@ -102,11 +92,9 @@ export default function Tabletop() {
 
   const escolhidos = useConsulta((sb) => sb.from('personagens').select('id, nome').eq('tipo', 'escolhido').order('nome'))
 
-  useEffect(() => guardar('neveris-dados-cor', corId), [corId])
   useEffect(() => guardar('neveris-dados-quem', quem), [quem])
   useEffect(() => guardar('neveris-dados-historico', historico.slice(0, 50)), [historico])
 
-  const cor = CORES.find((c) => c.id === corId) || CORES[0]
   const formulaMesa = formulaDaMesa(mesa, mod)
   const totalNaMesa = Object.values(mesa).reduce((s, n) => s + n, 0)
 
@@ -167,7 +155,7 @@ export default function Tabletop() {
   const usar2d = sem3d || modo2d
 
   return (
-    <div className="container" style={{ '--dado': cor.cor }}>
+    <div className="container" style={{ '--dado': COR_DADO }}>
       <header className="pagina-topo" style={{ paddingBottom: 30 }}>
         <div className="sobretitulo"><Estrela tamanho={12} /> A mesa</div>
         <h1>Tabletop</h1>
@@ -194,7 +182,7 @@ export default function Tabletop() {
                 </span>
               ) : (
                 <Suspense fallback={<span className="carregando"><Estrela tamanho={40} /></span>}>
-                  <Mesa3D dados={fisicos} rolagemId={rolagemId} cor={cor.cor} vitrine={vitrine} onFim={terminar} onSemWebgl={() => setSem3d(true)} />
+                  <Mesa3D dados={fisicos} rolagemId={rolagemId} cor={COR_DADO} vitrine={vitrine} onFim={terminar} onSemWebgl={() => setSem3d(true)} />
                 </Suspense>
               )}
             </button>
@@ -238,6 +226,11 @@ export default function Tabletop() {
             </div>
           </div>
 
+        </section>
+      </div>
+
+      <div className="dados-baixo">
+        <section className="dados-controles">
           <div className="mesa-montada">
             {totalNaMesa === 0 ? (
               <p className="suave" style={{ margin: 0 }}>A mesa está vazia. Clique nos dados acima.</p>
@@ -307,19 +300,6 @@ export default function Tabletop() {
               <option value="">Ninguém em especial</option>
               {(escolhidos.dados || []).map((p) => <option key={p.id} value={p.nome}>{p.nome}</option>)}
             </select>
-          </div>
-
-          <div className="cartao-lateral">
-            <h3>Cor do dado</h3>
-            <div className="cores-dado">
-              {CORES.map((c) => (
-                <button key={c.id} className={`cor-dado ${corId === c.id ? 'ativa' : ''}`} style={{ '--dado': c.cor }}
-                  onClick={() => setCorId(c.id)} aria-pressed={corId === c.id}>
-                  <Dado lados={20} tamanho={40} />
-                  <span>{c.nome}</span>
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="cartao-lateral">
