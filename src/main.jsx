@@ -10,6 +10,7 @@ import Perfil from './pages/Perfil'
 import Cronicas from './pages/Cronicas'
 import Leitura from './pages/Leitura'
 import Mapas from './pages/Mapas'
+import Estrelas from './pages/Estrelas'
 import Tabletop from './pages/Tabletop'
 import Celular from './pages/Celular'
 import Mapa from './pages/Mapa'
@@ -40,6 +41,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="/tabletop" element={<Tabletop />} />
             <Route path="/dados" element={<Navigate to="/tabletop" replace />} />
             <Route path="/mapas/:slug" element={<Mapa />} />
+            <Route path="/estrelas" element={<Estrelas />} />
             <Route path="/entrar" element={<Entrar />} />
             <Route element={<RotaAdmin />}>
               <Route path="/admin" element={<Painel />} />
