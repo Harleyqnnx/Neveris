@@ -7,7 +7,7 @@ Site do universo de RPG **Neveris**: a Terra que conhecemos, transformada pela m
 - **Bestiário**: personagens, criaturas e entidades do mundo
 - **Crônicas**: histórias, rascunhos, ideias e diários de sessão
 - **Mapas**: mapas do universo, com zoom e arraste
-- **Dados**: rolador de dados (d4 a d100, vantagem/desvantagem, fórmulas como 4d6kh3, histórico)
+- **Tabletop**: trilha sonora sincronizada do YouTube Music (o mestre controla, todos ouvem juntos) e rolador de dados 3D
 - **Celular** (só admins): app de mensagens em que o jogador escreve e o mestre responde como o personagem, em tempo real
 - **Painel** (só admins): criar e editar tudo, subir imagens, marcar como público ou privado
 

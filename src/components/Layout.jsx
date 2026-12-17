@@ -33,7 +33,7 @@ export default function Layout() {
             <NavLink to="/bestiario">Bestiário</NavLink>
             <NavLink to="/cronicas">Crônicas</NavLink>
             <NavLink to="/mapas">Mapas</NavLink>
-            <NavLink to="/dados">Dados</NavLink>
+            <NavLink to="/tabletop">Tabletop</NavLink>
             {admin && <NavLink to="/celular">Celular</NavLink>}
             {admin && <NavLink to="/admin">Painel</NavLink>}
           </nav>

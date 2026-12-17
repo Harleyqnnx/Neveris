@@ -3,6 +3,8 @@ import Dado from '../components/Dado'
 import { Estrela } from '../components/Icones'
 import { LADOS, rolarFormula } from '../lib/rolagem'
 import { useConsulta } from '../lib/dados'
+import { useAuth } from '../lib/auth'
+import TrilhaSonora from '../components/TrilhaSonora'
 
 // o motor 3D (three.js) só é baixado quando alguém abre a página de dados
 const Mesa3D = lazy(() => import('../components/Mesa3D'))
@@ -43,7 +45,8 @@ function formulaDaMesa(mesa, mod) {
   return f
 }
 
-export default function Dados() {
+export default function Tabletop() {
+  const { admin, sessao } = useAuth()
   const [mesa, setMesa] = useState({ 20: 1 })
   const [mod, setMod] = useState(0)
   const [corId, setCorId] = useState(() => ler('neveris-dados-cor', 'fae'))
@@ -130,9 +133,13 @@ export default function Dados() {
     <div className="container" style={{ '--dado': cor.cor }}>
       <header className="pagina-topo" style={{ paddingBottom: 30 }}>
         <div className="sobretitulo"><Estrela tamanho={12} /> A mesa</div>
-        <h1>Dados</h1>
-        <p>Clique nos dados para colocá-los na mesa, misture à vontade e role tudo de uma vez.</p>
+        <h1>Tabletop</h1>
+        <p>A trilha sonora da sessão e os dados, no mesmo lugar.</p>
       </header>
+
+      <TrilhaSonora admin={admin} userId={sessao?.user?.id} />
+
+      <h2 className="tabletop-secao"><Estrela tamanho={14} /> Dados</h2>
 
       <div className="dados-layout">
         <section className="dados-principal">
