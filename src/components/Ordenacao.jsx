@@ -25,7 +25,7 @@ export function SeletorOrdem({ valor, onMudar, opcoes }) {
   return (
     <label className="seletor-ordem">
       <span>Ordenar por</span>
-      <select value={valor} onChange={(e) => onMudar(e.target.value)}>
+      <select value={valor} onChange={(e) => onMudar(e.target.value)} aria-label="Ordenar por">
         {opcoes.map((o) => <option key={o} value={o}>{ORDENS[o]}</option>)}
       </select>
     </label>

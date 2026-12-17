@@ -1144,3 +1144,16 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .janela-tag.marcada .janela-tag-marca { background: var(--magia); border-color: var(--magia); color: #fff; }
 .janela-tags-rodape { padding: 12px 20px 18px; border-top: 1px solid var(--borda); display: flex; justify-content: flex-end; }
 @media (max-width: 520px) { .janela-fundo { padding: 0; align-items: end; } .janela-tags { border-radius: 22px 22px 0 0; max-height: 88vh; } }
+
+/* busca e ordenação lado a lado */
+.busca-linha { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 0 auto 20px; max-width: 760px; }
+.busca-linha .busca { flex: 1 1 320px; max-width: 440px; margin: 0; }
+.busca-linha .seletor-ordem { flex-shrink: 0; }
+.busca-linha { flex-wrap: nowrap; }
+.busca-linha .busca { min-width: 0; flex-basis: 0; }
+@media (max-width: 560px) {
+  .busca-linha { gap: 8px; }
+  .busca-linha .seletor-ordem > span { display: none; }
+  .busca-linha .seletor-ordem select { max-width: 176px; font-size: .84rem; padding: 9px 28px 9px 12px; }
+  .busca-linha .busca input { padding: 11px 16px; }
+}

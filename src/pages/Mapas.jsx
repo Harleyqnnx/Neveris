@@ -10,11 +10,15 @@ export default function Mapas() {
   const { admin } = useAuth()
   const [regiao, setRegiao] = useState('todas')
   const [ordem, setOrdem] = useOrdem('neveris-ordem-mapas')
+  const [busca, setBusca] = useState('')
   const { dados, carregando } = useConsulta((sb) =>
     sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico, created_at, cronica_mapas(cronicas(id, titulo, categoria))').order('titulo'), [admin])
 
   const regioes = useMemo(() => [...new Set((dados || []).map((m) => m.regiao).filter(Boolean))].sort(), [dados])
-  const lista = (dados || []).filter((m) => regiao === 'todas' || m.regiao === regiao)
+  const termo = busca.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const lista = (dados || []).filter((m) => (regiao === 'todas' || m.regiao === regiao) && (!termo ||
+    [m.titulo, m.regiao, ...(m.cronica_mapas || []).map((x) => x.cronicas?.titulo)]
+      .some((v) => (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(termo))))
   const grupos = useMemo(() => organizar(lista, ordem, {
     campoNome: 'titulo',
     grupos: {
@@ -34,7 +38,11 @@ export default function Mapas() {
       </header>
 
       {(dados?.length || 0) > 0 && (
-        <div className="barra-lista">
+        <div className="busca-linha">
+          <div className="busca">
+            <input type="search" placeholder="Buscar por nome, região, história…" value={busca}
+              onChange={(e) => setBusca(e.target.value)} aria-label="Buscar mapa" />
+          </div>
           <SeletorOrdem valor={ordem} onMudar={setOrdem} opcoes={['alfabetica', 'recentes', 'historias', 'regiao']} />
         </div>
       )}
@@ -51,7 +59,7 @@ export default function Mapas() {
 
       <div style={{ paddingBottom: 90 }}>
         {carregando ? <Carregando /> :
-          lista.length === 0 ? <Vazio titulo="Nenhum mapa desenhado ainda." /> : (
+          lista.length === 0 ? <Vazio titulo={dados?.length ? 'Nenhum mapa encontrado.' : 'Nenhum mapa desenhado ainda.'} /> : (
             grupos.map((g) => (
               <section key={g.id} className={`grupo-lista ${g.sem ? 'sem' : ''}`}>
                 {g.titulo && <h2>{g.titulo} <small>{g.itens.length}</small></h2>}

@@ -35,7 +35,6 @@ export default function ListaPersonagens({ tipo }) {
   const t = TEXTOS[tipo]
   const { admin } = useAuth()
   const [filtro, setFiltro] = useState('todos')
-  const [tagAtiva, setTagAtiva] = useState(null)
   const [busca, setBusca] = useState('')
   const [ordem, setOrdem] = useOrdem(`neveris-ordem-${tipo}`)
 
@@ -51,20 +50,12 @@ export default function ListaPersonagens({ tipo }) {
     historias: (p.cronica_personagens || []).map((x) => x.cronicas).filter((c) => c && c.categoria === 'historia'),
   })), [dados])
 
-  // tags em uso nesta página, para filtrar
-  const tagsEmUso = useMemo(() => {
-    const m = new Map()
-    for (const p of todos) for (const tg of p.tags) m.set(tg.id, tg)
-    return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome))
-  }, [todos])
-
   const lista = useMemo(() => {
     const termo = semAcento(busca.trim())
     return todos.filter((p) =>
       (filtro === 'todos' || p.tipo === filtro) &&
-      (!tagAtiva || p.tags.some((tg) => tg.id === tagAtiva)) &&
       (!termo || [p.nome, p.epiteto, p.resumo, p.academia, p.jogador, ...p.tags.map((tg) => tg.nome)].some((v) => semAcento(v).includes(termo))))
-  }, [todos, filtro, tagAtiva, busca])
+  }, [todos, filtro, busca])
 
   const ordemValida = t.ordens.includes(ordem) ? ordem : 'alfabetica'
   const grupos = useMemo(() => organizar(lista, ordemValida, {
@@ -93,9 +84,12 @@ export default function ListaPersonagens({ tipo }) {
 
       {todos.length > 0 && (
         <>
-          <div className="busca">
-            <input type="search" placeholder={t.busca} value={busca}
-              onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+          <div className="busca-linha">
+            <div className="busca">
+              <input type="search" placeholder={t.busca} value={busca}
+                onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+            </div>
+            <SeletorOrdem valor={ordemValida} onMudar={setOrdem} opcoes={t.ordens} />
           </div>
           <div className="filtros">
             {['todos', ...t.tipos].map((f) => (
@@ -104,20 +98,6 @@ export default function ListaPersonagens({ tipo }) {
               </button>
             ))}
           </div>
-          <div className="barra-lista">
-            <SeletorOrdem valor={ordemValida} onMudar={setOrdem} opcoes={t.ordens} />
-          </div>
-          {tagsEmUso.length > 0 && (
-            <div className="filtros filtros-tags" role="group" aria-label="Filtrar por tag">
-              <span className="filtros-rotulo">Tags</span>
-              {tagsEmUso.map((tg) => (
-                <button key={tg.id} className={`tag ${tagAtiva === tg.id ? 'ativa' : ''}`} aria-pressed={tagAtiva === tg.id}
-                  onClick={() => setTagAtiva((x) => (x === tg.id ? null : tg.id))}>
-                  {tg.nome}
-                </button>
-              ))}
-            </div>
-          )}
         </>
       )}
 
