@@ -131,13 +131,18 @@ export default function Celular() {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [novaAberta, setNovaAberta] = useState(false) // seletor do botão "+"
+  const [perfilAberto, setPerfilAberto] = useState(false) // tela de perfil do jogador
+  const [apelidos, setApelidos] = useState({}) // personagem_id -> apelido nesta história
+  const [apelidoEdit, setApelidoEdit] = useState('')
+  const [salvandoApelido, setSalvandoApelido] = useState(false)
+  const [msgPerfil, setMsgPerfil] = useState('')
   const fim = useRef(null)
   const abertaRef = useRef(null)
   abertaRef.current = aberta
   const configRef = useRef(config)
   configRef.current = config
 
-  const setConfig = (c) => { setConfigBruta(c); setAberta(null); setBusca(''); setNovaAberta(false) }
+  const setConfig = (c) => { setConfigBruta(c); setAberta(null); setBusca(''); setNovaAberta(false); setPerfilAberto(false) }
   useEffect(() => guardar('neveris-celular', config), [config])
 
   // histórias = crônicas da categoria "História", com os personagens vinculados
@@ -168,7 +173,9 @@ export default function Celular() {
 
   const carregarConversas = useCallback(async () => {
     const c = configRef.current
-    if (!c.historiaId) { setConversas([]); return }
+    if (!c.historiaId) { setConversas([]); setApelidos({}); return }
+    supabase.from('celular_perfis').select('personagem_id, apelido').eq('cronica_id', c.historiaId)
+      .then(({ data: ps }) => setApelidos(Object.fromEntries((ps || []).map((x) => [x.personagem_id, x.apelido]))))
     const { data, error } = await supabase.from('conversas')
       .select('*, mensagens(texto, lado, created_at)')
       .eq('cronica_id', c.historiaId)
@@ -216,6 +223,7 @@ export default function Celular() {
         carregarConversas()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversas' }, () => carregarConversas())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'celular_perfis' }, () => carregarConversas())
       .subscribe()
     return () => { supabase.removeChannel(canal) }
   }, [carregarConversas, marcarVisto])
@@ -223,6 +231,27 @@ export default function Celular() {
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [mensagens, aberta])
 
   const porId = (id) => historia?.personagens.find((p) => p.id === id)
+  // nome usado no chat: o apelido do Escolhido, se ele tiver um
+  const nomeChat = (p) => (p ? apelidos[p.id] || p.nome : '')
+
+  function abrirPerfil() {
+    setApelidoEdit(apelidos[eu.id] || '')
+    setMsgPerfil('')
+    setPerfilAberto(true)
+  }
+
+  async function salvarApelido(e) {
+    e.preventDefault()
+    const novo = apelidoEdit.trim()
+    setSalvandoApelido(true); setMsgPerfil('')
+    const { error } = novo
+      ? await supabase.from('celular_perfis').upsert({ cronica_id: historia.id, personagem_id: eu.id, apelido: novo, updated_at: new Date().toISOString() })
+      : await supabase.from('celular_perfis').delete().eq('cronica_id', historia.id).eq('personagem_id', eu.id)
+    setSalvandoApelido(false)
+    if (error) { setMsgPerfil('Não foi possível salvar: ' + error.message); return }
+    setApelidos((a) => { const n = { ...a }; if (novo) n[eu.id] = novo; else delete n[eu.id]; return n })
+    setMsgPerfil(novo ? 'Apelido salvo.' : 'Apelido removido. Vai aparecer o nome da ficha.')
+  }
 
   async function abrir(contato, conversa, remetente) {
     setErro(''); setTexto('')
@@ -324,8 +353,8 @@ export default function Celular() {
           <Entrada config={config} setConfig={setConfig} historias={historias} />
         </div>
       ) : (
-        <div className="celular-layout">
-          <aside className="celular-controles">
+        <div className={`celular-layout ${mestre ? '' : 'so-celular'}`}>
+          {mestre && <aside className="celular-controles">
             <div className="cartao-lateral">
               <div className="sessao-cel">
                 <Avatar p={eu} tamanho={52} />
@@ -357,7 +386,7 @@ export default function Celular() {
                 <button className="botao pequeno secundario" onClick={() => setConfig(CONFIG_VAZIA)}>Sair</button>
               </div>
             </div>
-          </aside>
+          </aside>}
 
           {/* ---------- o celular ---------- */}
           <div className="celular">
@@ -371,9 +400,14 @@ export default function Celular() {
               {!aberta ? (
                 <div className="app">
                   <div className="app-topo">
-                    <div>
+                    {!mestre && (
+                      <button className="foto-perfil" onClick={abrirPerfil} aria-label="Abrir o seu perfil" title="Seu perfil">
+                        <Avatar p={eu} tamanho={40} />
+                      </button>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <strong>{NOME_APP}</strong>
-                      <small>{mestre ? `Caixa de ${eu.nome}` : `como ${eu.nome}`}</small>
+                      <small>{mestre ? `Caixa de ${eu.nome}` : nomeChat(eu)}</small>
                     </div>
                     <Estrela tamanho={18} />
                   </div>
@@ -396,7 +430,8 @@ export default function Celular() {
                         <button key={c.id} className="app-item" onClick={() => (mestre ? abrir(eu, c, o) : abrir(o, c, eu))}>
                           <Avatar p={o} />
                           <span className="app-item-texto">
-                            <strong>{o.nome}</strong>
+                            <strong>{nomeChat(o)}</strong>
+                            {mestre && apelidos[o.id] && <small className="nome-real">{o.nome}</small>}
                             <small>{ult ? `${ult.lado === meuLado ? 'Você: ' : ''}${ult.texto}` : '—'}</small>
                           </span>
                           <span className="app-item-meta">
@@ -425,11 +460,42 @@ export default function Celular() {
                           <button key={p.id} className="app-item" onClick={() => iniciarCom(p)}>
                             <Avatar p={p} />
                             <span className="app-item-texto">
-                              <strong>{p.nome}</strong>
-                              <small>{conversaCom(p) ? 'Abrir conversa' : (p.epiteto || 'Nova conversa')}</small>
+                              <strong>{nomeChat(p)}</strong>
+                              <small>{mestre && apelidos[p.id] ? `${p.nome} · ` : ''}{conversaCom(p) ? 'Abrir conversa' : (p.epiteto || 'Nova conversa')}</small>
                             </span>
                           </button>
                         ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {perfilAberto && (
+                    <div className="app-folha perfil-cel" role="dialog" aria-label="Seu perfil">
+                      <div className="app-folha-topo">
+                        <strong>Perfil</strong>
+                        <button onClick={() => setPerfilAberto(false)} aria-label="Fechar">✕</button>
+                      </div>
+                      <div className="perfil-cel-corpo">
+                        <Avatar p={eu} tamanho={112} />
+                        <strong className="perfil-cel-nome">{nomeChat(eu)}</strong>
+                        <small>{eu.nome} · {historia.titulo}</small>
+
+                        <form className="perfil-cel-form" onSubmit={salvarApelido}>
+                          <label htmlFor="apelido">Apelido no {NOME_APP}</label>
+                          <input id="apelido" maxLength={40} value={apelidoEdit} placeholder={eu.nome}
+                            onChange={(e) => { setApelidoEdit(e.target.value); setMsgPerfil('') }} />
+                          <small>É o nome que os outros veem nas suas mensagens.</small>
+                          <button className="botao pequeno" disabled={salvandoApelido || apelidoEdit.trim() === (apelidos[eu.id] || '')}>
+                            {salvandoApelido ? 'Salvando…' : 'Salvar apelido'}
+                          </button>
+                          {msgPerfil && <small className="perfil-cel-msg">{msgPerfil}</small>}
+                        </form>
+
+                        <div className="perfil-cel-opcoes">
+                          <button onClick={() => setConfig({ ...config, euId: null })}>Trocar Escolhido</button>
+                          <button onClick={() => setConfig({ ...config, historiaId: null, euId: null })}>Trocar história</button>
+                          <button className="sair" onClick={() => setConfig(CONFIG_VAZIA)}>Sair do celular</button>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -440,15 +506,15 @@ export default function Celular() {
                     <button className="chat-voltar" onClick={() => { setAberta(null); carregarConversas() }} aria-label="Voltar">‹</button>
                     <Avatar p={outro} tamanho={36} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong>{outro?.nome}</strong>
-                      <small>{mestre ? `você responde como ${eu.nome}` : 'online'}</small>
+                      <strong>{nomeChat(outro)}</strong>
+                      <small>{mestre ? `${apelidos[outro?.id] ? outro.nome + ' · ' : ''}você responde como ${eu.nome}` : 'online'}</small>
                     </div>
                     {aberta.conversa && <button className="chat-apagar" onClick={apagarConversa} aria-label="Apagar conversa" title="Apagar conversa">🗑</button>}
                   </div>
 
                   <div className="chat-mensagens">
                     {mensagens.length === 0 && (
-                      <div className="app-vazio">{mestre ? `Escreva para ${aberta.remetente.nome} como ${eu.nome}.` : `Diga oi para ${aberta.contato.nome}.`}</div>
+                      <div className="app-vazio">{mestre ? `Escreva para ${nomeChat(aberta.remetente)} como ${eu.nome}.` : `Diga oi para ${aberta.contato.nome}.`}</div>
                     )}
                     {mensagens.map((m, i) => {
                       const novoDia = i === 0 || new Date(m.created_at).toDateString() !== new Date(mensagens[i - 1].created_at).toDateString()
