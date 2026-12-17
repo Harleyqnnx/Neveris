@@ -36,6 +36,7 @@ export default function Layout() {
             <NavLink to="/tabletop">Tabletop</NavLink>
             {admin && <NavLink to="/celular">Celular</NavLink>}
             {admin && <NavLink to="/admin">Painel</NavLink>}
+            <NavLink to="/estrelas">Estrelas</NavLink>
           </nav>
           <div className="acoes-cabecalho">
             <button className="botao-icone" onClick={alternarTema}
