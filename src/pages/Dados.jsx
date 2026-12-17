@@ -35,28 +35,6 @@ function guardar(chave, valor) {
   try { localStorage.setItem(chave, JSON.stringify(valor)) } catch { /* sem armazenamento */ }
 }
 
-// Som de dados batendo na mesa, gerado na hora (sem arquivos de áudio)
-let audio = null
-function tocarSom(qtd = 1) {
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)()
-    const agora = audio.currentTime
-    const batidas = Math.min(5 + qtd * 2, 14)
-    for (let i = 0; i < batidas; i++) {
-      const t = agora + 0.05 + i * (0.06 + i * 0.012) + Math.random() * 0.03
-      const dur = 0.035
-      const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * dur), audio.sampleRate)
-      const dados = buffer.getChannelData(0)
-      for (let j = 0; j < dados.length; j++) dados[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / dados.length, 3)
-      const fonte = audio.createBufferSource(); fonte.buffer = buffer
-      const filtro = audio.createBiquadFilter(); filtro.type = 'bandpass'; filtro.frequency.value = 1500 + Math.random() * 2500; filtro.Q.value = 3
-      const ganho = audio.createGain(); ganho.gain.value = 0.55 * (1 - i / batidas) + 0.05
-      fonte.connect(filtro).connect(ganho).connect(audio.destination)
-      fonte.start(t)
-    }
-  } catch { /* navegador sem áudio */ }
-}
-
 function formulaDaMesa(mesa, mod) {
   const partes = [...LADOS].reverse().filter((l) => mesa[l] > 0).map((l) => `${mesa[l]}d${l}`)
   if (!partes.length) return ''
@@ -68,7 +46,6 @@ function formulaDaMesa(mesa, mod) {
 export default function Dados() {
   const [mesa, setMesa] = useState({ 20: 1 })
   const [mod, setMod] = useState(0)
-  const [som, setSom] = useState(() => ler('neveris-dados-som', true))
   const [corId, setCorId] = useState(() => ler('neveris-dados-cor', 'fae'))
   const [quem, setQuem] = useState(() => ler('neveris-dados-quem', ''))
   const [formula, setFormula] = useState('')
@@ -76,7 +53,8 @@ export default function Dados() {
   const [resultado, setResultado] = useState(null)
   const [girando, setGirando] = useState(false)
   const [historico, setHistorico] = useState(() => ler('neveris-dados-historico', []))
-  const [fisicos, setFisicos] = useState([{ lados: 20, rotulo: '20', mantido: true }])
+  const [fisicos, setFisicos] = useState([])
+  const [vitrine, setVitrine] = useState(true)
   const [rolagemId, setRolagemId] = useState(0)
   const [sem3d, setSem3d] = useState(false)
   const [modo2d, setModo2d] = useState(false) // rolagem atual grande demais para a mesa 3D
@@ -84,7 +62,6 @@ export default function Dados() {
 
   const escolhidos = useConsulta((sb) => sb.from('personagens').select('id, nome').eq('tipo', 'escolhido').order('nome'))
 
-  useEffect(() => guardar('neveris-dados-som', som), [som])
   useEffect(() => guardar('neveris-dados-cor', corId), [corId])
   useEffect(() => guardar('neveris-dados-quem', quem), [quem])
   useEffect(() => guardar('neveris-dados-historico', historico.slice(0, 50)), [historico])
@@ -92,6 +69,18 @@ export default function Dados() {
   const cor = CORES.find((c) => c.id === corId) || CORES[0]
   const formulaMesa = formulaDaMesa(mesa, mod)
   const totalNaMesa = Object.values(mesa).reduce((s, n) => s + n, 0)
+
+  // sempre que a mesa muda (e nada está rolando), mostra os dados escolhidos parados, só com o número de cada um
+  const chaveMesa = JSON.stringify(mesa)
+  useEffect(() => {
+    if (girando) return
+    const lista = [...LADOS].reverse().flatMap((l) => Array.from({ length: mesa[l] || 0 }, () => ({ lados: l, rotulo: String(l), mantido: true })))
+    setResultado(null)
+    setModo2d(lista.length > 24)
+    setFisicos(lista.slice(0, 24))
+    setVitrine(true)
+    setRolagemId((n) => n + 1)
+  }, [chaveMesa]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const adicionar = (l) => setMesa((m) => ({ ...m, [l]: Math.min((m[l] || 0) + 1, 20) }))
   const tirar = (l) => setMesa((m) => ({ ...m, [l]: Math.max((m[l] || 0) - 1, 0) }))
@@ -113,13 +102,13 @@ export default function Dados() {
     const registro = { ...r, rotulo, quem: quem || null, id: Date.now() + Math.random(), hora: new Date().toISOString() }
     pendente.current = registro
     setGirando(true)
-    if (som) tocarSom(r.grupos.reduce((s, g) => s + g.dados.length, 0))
 
     const { dadosFisicos } = await carregarFisicos()
     const lista = dadosFisicos(r.grupos)
     const cabe3d = !sem3d && lista.length > 0 && lista.length <= 24 && r.grupos.every((g) => LADOS_3D.includes(g.lados))
     setModo2d(!cabe3d)
     if (cabe3d) {
+      setVitrine(false)
       setFisicos(lista)
       setRolagemId((n) => n + 1) // a mesa 3D chama terminar() quando os dados param
     } else {
@@ -159,7 +148,7 @@ export default function Dados() {
                 </span>
               ) : (
                 <Suspense fallback={<span className="carregando"><Estrela tamanho={40} /></span>}>
-                  <Mesa3D dados={fisicos} rolagemId={rolagemId} cor={cor.cor} onFim={terminar} onSemWebgl={() => setSem3d(true)} />
+                  <Mesa3D dados={fisicos} rolagemId={rolagemId} cor={cor.cor} vitrine={vitrine} onFim={terminar} onSemWebgl={() => setSem3d(true)} />
                 </Suspense>
               )}
             </button>
@@ -227,10 +216,6 @@ export default function Dados() {
                   <button onClick={() => setMod((m) => Math.min(30, m + 1))} aria-label="Aumentar modificador">+</button>
                 </div>
               </div>
-              <button className={`botao-icone som ${som ? 'ligado' : ''}`} onClick={() => setSom((s) => !s)}
-                aria-label={som ? 'Desligar som' : 'Ligar som'} title={som ? 'Som ligado' : 'Som desligado'}>
-                {som ? '🔊' : '🔇'}
-              </button>
             </div>
             <button className="botao grande" onClick={rolarMesa} disabled={girando || totalNaMesa === 0}>
               {totalNaMesa === 0 ? 'Coloque dados na mesa' : `Rolar ${formulaMesa.replace(/\+/g, ' + ').replace(/-/g, ' − ')}`}

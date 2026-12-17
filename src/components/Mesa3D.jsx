@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { THREE, criarDado, orientacaoFinal } from '../lib/dados3d'
+import { THREE, criarDado, orientacaoFinal, texturaDestaque } from '../lib/dados3d'
 
 const DURACAO = 1400 // ms
+const DURACAO_VITRINE = 650
 const ESPACO = 2.6
 
 function suave(t) { return 1 - Math.pow(1 - t, 3) }
@@ -16,7 +17,8 @@ function webglDisponivel() {
 
 // Mesa com dados 3D. "dados" é a lista de dados físicos ({ lados, rotulo, variante, mantido });
 // cada nova "rolagemId" dispara o lançamento, que termina com a face sorteada para cima.
-export default function Mesa3D({ dados, rolagemId, cor, onFim, onSemWebgl }) {
+// Em "vitrine" (antes de rolar) os dados só mostram o número que os define.
+export default function Mesa3D({ dados, rolagemId, cor, vitrine = false, onFim, onSemWebgl }) {
   const caixa = useRef(null)
   const cena = useRef(null)
   const [pronto, setPronto] = useState(false)
@@ -84,9 +86,10 @@ export default function Mesa3D({ dados, rolagemId, cor, onFim, onSemWebgl }) {
   // a cada rolagem: troca os dados e anima
   useEffect(() => {
     const e = cena.current
-    if (!e || !pronto || !dados?.length) return
+    if (!e || !pronto) return
     cancelAnimationFrame(e.raf)
     limpar(e)
+    if (!dados?.length) { e.desenhar(); return }
 
     const n = dados.length
     const cols = Math.max(1, Math.min(n, Math.ceil(Math.sqrt(n * Math.max(e.camera.aspect, 1) * 1.1))))
@@ -97,7 +100,7 @@ export default function Mesa3D({ dados, rolagemId, cor, onFim, onSemWebgl }) {
 
     const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     e.dados = dados.map((d, i) => {
-      const { objeto, faces } = criarDado(d.lados, cor, d.variante)
+      const { objeto, faces } = criarDado(d.lados, cor, d.variante, vitrine ? d.rotulo : null)
       const face = faces.find((f) => f.rotulo === d.rotulo) || faces[0]
       const col = i % cols, lin = Math.floor(i / cols)
       const naLinha = lin === linhas - 1 ? n - lin * cols : cols
@@ -111,15 +114,18 @@ export default function Mesa3D({ dados, rolagemId, cor, onFim, onSemWebgl }) {
       const eixo = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize()
       if (!d.mantido) objeto.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.35 } })
       e.scene.add(objeto)
-      return { objeto, destino, inicio, final, eixo, giro: Math.PI * (5 + Math.random() * 3), atraso: Math.random() * 120, altura: 4 + Math.random() * 2 }
+      return vitrine
+        ? { objeto, destino, inicio: destino.clone(), final, eixo, giro: Math.PI * 0.5, atraso: i * 40, altura: 1.2, faces, face, d }
+        : { objeto, destino, inicio, final, eixo, giro: Math.PI * (5 + Math.random() * 3), atraso: Math.random() * 120, altura: 4 + Math.random() * 2, faces, face, d }
     })
+    const duracao = vitrine ? DURACAO_VITRINE : DURACAO
 
     const t0 = performance.now()
     const q = new THREE.Quaternion()
     const passo = (agora) => {
       let terminou = true
       for (const d of e.dados) {
-        const t = reduzido ? 1 : Math.min(1, Math.max(0, (agora - t0 - d.atraso) / DURACAO))
+        const t = reduzido ? 1 : Math.min(1, Math.max(0, (agora - t0 - d.atraso) / duracao))
         if (t < 1) terminou = false
         const k = suave(t)
         d.objeto.position.lerpVectors(d.inicio, d.destino, k)
@@ -127,12 +133,13 @@ export default function Mesa3D({ dados, rolagemId, cor, onFim, onSemWebgl }) {
         q.setFromAxisAngle(d.eixo, d.giro * (1 - suave4(t)))
         d.objeto.quaternion.copy(q).multiply(d.final)
       }
+      if (terminou && !vitrine) destacar(e.dados)
       e.desenhar()
-      if (terminou) onFim?.()
+      if (terminou && !vitrine) onFim?.()
       else e.raf = requestAnimationFrame(passo)
     }
     e.raf = requestAnimationFrame(passo)
-  }, [rolagemId, pronto]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rolagemId, pronto, vitrine]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // troca de cor sem rolar de novo
   useEffect(() => {
@@ -146,6 +153,23 @@ export default function Mesa3D({ dados, rolagemId, cor, onFim, onSemWebgl }) {
   }, [cor])
 
   return <div ref={caixa} className="mesa-3d" />
+}
+
+// Quando os dados param: o número sorteado ganha um disco brilhante e os outros apagam
+function destacar(dados) {
+  for (const { faces, face, d } of dados) {
+    for (const f of faces) {
+      if (!f.plano) continue
+      if (f === face && d.mantido) {
+        f.plano.material.map = texturaDestaque(f.rotulo, d.destaque || 'normal')
+        f.plano.material.needsUpdate = true
+        f.plano.scale.setScalar(d.lados === 4 ? 0.8 : d.lados === 6 ? 0.9 : 1.05)
+        f.plano.renderOrder = 2
+      } else {
+        f.plano.material.opacity = 0.3
+      }
+    }
+  }
 }
 
 function enquadrar(e) {
