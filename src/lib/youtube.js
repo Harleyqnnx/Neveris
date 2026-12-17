@@ -31,12 +31,9 @@ export function extrairPlaylist(texto) {
   return validarId(lista)
 }
 
-// Playlists com código curto existem só dentro do YouTube Music (por exemplo, as importadas
-// pelo TuneMyMusic) e o player do YouTube não consegue tocá-las. As que funcionam têm 18+ caracteres.
+// IDs de playlist do YouTube Music variam de tamanho (as novas têm códigos curtos, ex.: PLbKTnLnR5VVc)
 function validarId(id) {
-  if (id.length < 18) {
-    throw new Error(`Esta playlist ("${id}") só existe dentro do YouTube Music (costuma acontecer com playlists importadas de outros apps, como o TuneMyMusic), e o player do YouTube não consegue tocá-la. Crie uma playlist nova no YouTube Music, adicione as músicas e use o link dela.`)
-  }
+  if (id.length < 10) throw new Error('Esse código de playlist está curto demais. Copie o link inteiro em Compartilhar → Copiar link.')
   return id
 }
 
