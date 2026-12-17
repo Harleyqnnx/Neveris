@@ -1,24 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import Dado from '../components/Dado'
 import { Estrela } from '../components/Icones'
-import { LADOS, montarFormula, rolarFormula } from '../lib/rolagem'
+import { LADOS, rolarFormula } from '../lib/rolagem'
 import { useConsulta } from '../lib/dados'
+
+// o motor 3D (three.js) só é baixado quando alguém abre a página de dados
+const Mesa3D = lazy(() => import('../components/Mesa3D'))
+const carregarFisicos = () => import('../lib/dados3d')
+const LADOS_3D = [4, 6, 8, 10, 12, 20, 100]
 
 // Cores de dado tiradas da paleta de Neveris
 const CORES = [
   { id: 'fae', nome: 'Fruto Feérico', cor: '#D97352' },
-  { id: 'opala', nome: 'Opala', cor: '#8A74D6' },
-  { id: 'sangue', nome: 'Pacto de Sangue', cor: '#D44D5C' },
+  { id: 'opala', nome: 'Opala', cor: '#7B63C9' },
+  { id: 'sangue', nome: 'Pacto de Sangue', cor: '#B3243F' },
   { id: 'amendoa', nome: 'Seda de Amêndoa', cor: '#E3B5A4' },
-  { id: 'vinho', nome: 'Ameixa', cor: '#A8506A' },
+  { id: 'vinho', nome: 'Ameixa', cor: '#773344' },
   { id: 'ouro', nome: 'Ouro', cor: '#D9A441' },
-  { id: 'espinho', nome: 'Coroa de Espinhos', cor: '#6B5A8F' },
+  { id: 'espinho', nome: 'Coroa de Espinhos', cor: '#5A2D74' },
   { id: 'lua', nome: 'Luar', cor: '#9FB7D9' },
 ]
 
 const ATALHOS = [
   { nome: 'Atributo', desc: '4d6, 3 maiores', formula: '4d6kh3' },
-  { nome: 'Teste', desc: 'd20 simples', formula: 'd20' },
   { nome: 'Porcentagem', desc: 'd100', formula: 'd100' },
   { nome: 'Iniciativa', desc: 'd20 + mod.', formula: null },
   { nome: 'Dano', desc: '2d6', formula: '2d6' },
@@ -31,44 +35,38 @@ function guardar(chave, valor) {
   try { localStorage.setItem(chave, JSON.stringify(valor)) } catch { /* sem armazenamento */ }
 }
 
-// Som de dados chacoalhando, gerado na hora (sem arquivos de áudio)
+// Som de dados batendo na mesa, gerado na hora (sem arquivos de áudio)
 let audio = null
 function tocarSom(qtd = 1) {
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)()
     const agora = audio.currentTime
-    const batidas = Math.min(4 + qtd * 2, 12)
+    const batidas = Math.min(5 + qtd * 2, 14)
     for (let i = 0; i < batidas; i++) {
-      const t = agora + i * 0.045 + Math.random() * 0.03
-      const dur = 0.03
-      const buffer = audio.createBuffer(1, audio.sampleRate * dur, audio.sampleRate)
+      const t = agora + 0.05 + i * (0.06 + i * 0.012) + Math.random() * 0.03
+      const dur = 0.035
+      const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * dur), audio.sampleRate)
       const dados = buffer.getChannelData(0)
       for (let j = 0; j < dados.length; j++) dados[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / dados.length, 3)
       const fonte = audio.createBufferSource(); fonte.buffer = buffer
-      const filtro = audio.createBiquadFilter(); filtro.type = 'bandpass'; filtro.frequency.value = 1800 + Math.random() * 2200; filtro.Q.value = 3
-      const ganho = audio.createGain(); ganho.gain.value = 0.5 * (1 - i / batidas) + 0.1
+      const filtro = audio.createBiquadFilter(); filtro.type = 'bandpass'; filtro.frequency.value = 1500 + Math.random() * 2500; filtro.Q.value = 3
+      const ganho = audio.createGain(); ganho.gain.value = 0.55 * (1 - i / batidas) + 0.05
       fonte.connect(filtro).connect(ganho).connect(audio.destination)
       fonte.start(t)
     }
   } catch { /* navegador sem áudio */ }
 }
 
-function Contador({ rotulo, valor, setValor, min, max, mostrarSinal }) {
-  return (
-    <div className="contador">
-      <span className="contador-rotulo">{rotulo}</span>
-      <div className="contador-controles">
-        <button onClick={() => setValor(Math.max(min, valor - 1))} disabled={valor <= min} aria-label={`Diminuir ${rotulo.toLowerCase()}`}>−</button>
-        <output aria-live="polite">{mostrarSinal && valor > 0 ? `+${valor}` : valor}</output>
-        <button onClick={() => setValor(Math.min(max, valor + 1))} disabled={valor >= max} aria-label={`Aumentar ${rotulo.toLowerCase()}`}>+</button>
-      </div>
-    </div>
-  )
+function formulaDaMesa(mesa, mod) {
+  const partes = [...LADOS].reverse().filter((l) => mesa[l] > 0).map((l) => `${mesa[l]}d${l}`)
+  if (!partes.length) return ''
+  let f = partes.join('+')
+  if (mod) f += `${mod > 0 ? '+' : ''}${mod}`
+  return f
 }
 
 export default function Dados() {
-  const [lados, setLados] = useState(20)
-  const [qtd, setQtd] = useState(1)
+  const [mesa, setMesa] = useState({ 20: 1 })
   const [mod, setMod] = useState(0)
   const [som, setSom] = useState(() => ler('neveris-dados-som', true))
   const [corId, setCorId] = useState(() => ler('neveris-dados-cor', 'fae'))
@@ -77,9 +75,12 @@ export default function Dados() {
   const [erro, setErro] = useState('')
   const [resultado, setResultado] = useState(null)
   const [girando, setGirando] = useState(false)
-  const [numeroGiro, setNumeroGiro] = useState(null)
   const [historico, setHistorico] = useState(() => ler('neveris-dados-historico', []))
-  const timer = useRef(null)
+  const [fisicos, setFisicos] = useState([{ lados: 20, rotulo: '20', mantido: true }])
+  const [rolagemId, setRolagemId] = useState(0)
+  const [sem3d, setSem3d] = useState(false)
+  const [modo2d, setModo2d] = useState(false) // rolagem atual grande demais para a mesa 3D
+  const pendente = useRef(null)
 
   const escolhidos = useConsulta((sb) => sb.from('personagens').select('id, nome').eq('tipo', 'escolhido').order('nome'))
 
@@ -87,77 +88,86 @@ export default function Dados() {
   useEffect(() => guardar('neveris-dados-cor', corId), [corId])
   useEffect(() => guardar('neveris-dados-quem', quem), [quem])
   useEffect(() => guardar('neveris-dados-historico', historico.slice(0, 50)), [historico])
-  useEffect(() => () => clearInterval(timer.current), [])
 
   const cor = CORES.find((c) => c.id === corId) || CORES[0]
+  const formulaMesa = formulaDaMesa(mesa, mod)
+  const totalNaMesa = Object.values(mesa).reduce((s, n) => s + n, 0)
 
-  function rolar(f, rotulo, extra = {}) {
+  const adicionar = (l) => setMesa((m) => ({ ...m, [l]: Math.min((m[l] || 0) + 1, 20) }))
+  const tirar = (l) => setMesa((m) => ({ ...m, [l]: Math.max((m[l] || 0) - 1, 0) }))
+
+  function terminar() {
+    const r = pendente.current
+    if (!r) return
+    pendente.current = null
+    setGirando(false)
+    setResultado(r)
+    setHistorico((h) => [r, ...h].slice(0, 50))
+  }
+
+  async function rolar(f, rotulo) {
+    if (girando) return
     let r
     try { r = rolarFormula(f) } catch (e) { setErro(e.message); return }
     setErro('')
-    if (som) tocarSom(r.grupos.reduce((s, g) => s + g.dados.length, 0))
-    const ladosPrincipal = r.grupos[0]?.lados || lados
-    const registro = { ...r, ...extra, rotulo, quem: quem || null, lados: ladosPrincipal, id: Date.now() + Math.random(), hora: new Date().toISOString() }
-
-    // animação: o número embaralha por um instante antes de parar
-    clearInterval(timer.current)
+    const registro = { ...r, rotulo, quem: quem || null, id: Date.now() + Math.random(), hora: new Date().toISOString() }
+    pendente.current = registro
     setGirando(true)
-    setResultado({ ...registro, pendente: true })
-    let passos = 0
-    timer.current = setInterval(() => {
-      setNumeroGiro(Math.floor(Math.random() * ladosPrincipal) + 1)
-      if (++passos >= 9) {
-        clearInterval(timer.current)
-        setGirando(false); setNumeroGiro(null)
-        setResultado(registro)
-        setHistorico((h) => [registro, ...h].slice(0, 50))
-      }
-    }, 60)
+    if (som) tocarSom(r.grupos.reduce((s, g) => s + g.dados.length, 0))
+
+    const { dadosFisicos } = await carregarFisicos()
+    const lista = dadosFisicos(r.grupos)
+    const cabe3d = !sem3d && lista.length > 0 && lista.length <= 24 && r.grupos.every((g) => LADOS_3D.includes(g.lados))
+    setModo2d(!cabe3d)
+    if (cabe3d) {
+      setFisicos(lista)
+      setRolagemId((n) => n + 1) // a mesa 3D chama terminar() quando os dados param
+    } else {
+      setTimeout(terminar, 450)
+    }
   }
 
-  // Vantagem / desvantagem: 2d20, fica o maior / menor, + modificador
   function testeD20(modo) {
     const base = modo === 'vantagem' ? '2d20kh1' : modo === 'desvantagem' ? '2d20kl1' : 'd20'
-    const f = mod ? `${base}${mod > 0 ? '+' : ''}${mod}` : base
-    rolar(f, modo === 'vantagem' ? 'Vantagem' : modo === 'desvantagem' ? 'Desvantagem' : 'Teste de d20')
+    rolar(mod ? `${base}${mod > 0 ? '+' : ''}${mod}` : base, modo === 'vantagem' ? 'Vantagem' : modo === 'desvantagem' ? 'Desvantagem' : 'Teste de d20')
   }
 
-  const mostrado = resultado
-  const valorNoDado = girando ? numeroGiro : mostrado ? (mostrado.principal ?? mostrado.total) : null
-  // com vários dados, mostra cada um em vez de um dado só
-  const faces = mostrado ? mostrado.grupos.flatMap((g) => g.dados.map((d) => ({ ...d, lados: g.lados }))) : []
-  const variosDados = faces.length > 1
+  const rolarMesa = () => rolar(formulaMesa || 'd20', null)
+  const mostrado = girando ? null : resultado
+  const faces = useMemo(() => (resultado ? resultado.grupos.flatMap((g) => g.dados.map((d) => ({ ...d, lados: g.lados }))) : []), [resultado])
+  const usar2d = sem3d || modo2d
 
   return (
     <div className="container" style={{ '--dado': cor.cor }}>
       <header className="pagina-topo" style={{ paddingBottom: 30 }}>
         <div className="sobretitulo"><Estrela tamanho={12} /> A mesa</div>
         <h1>Dados</h1>
-        <p>Role os dados de Neveris. Escolha o dado, a quantidade e o modificador, ou escreva uma fórmula.</p>
+        <p>Clique nos dados para colocá-los na mesa, misture à vontade e role tudo de uma vez.</p>
       </header>
 
       <div className="dados-layout">
         <section className="dados-principal">
-          <div className={`palco ${mostrado?.critico && !girando ? `palco-${mostrado.critico}` : ''}`}>
-            <button className={`palco-dado ${variosDados ? 'varios' : ''}`} onClick={() => rolar(montarFormula({ qtd, lados, mod }), null)} aria-label={`Rolar ${montarFormula({ qtd, lados, mod })}`}>
-              {variosDados ? (
-                <span className="palco-varios">
-                  {faces.slice(0, 20).map((f, i) => (
-                    <Dado key={i} lados={f.lados} tamanho={faces.length > 8 ? 56 : 76} girando={girando}
-                      valor={girando ? Math.floor(Math.random() * f.lados) + 1 : f.v}
-                      className={f.mantido ? '' : 'descartado'}
-                      critico={!girando && f.mantido && f.lados === 20 ? (f.v === 20 ? 'sucesso' : f.v === 1 ? 'falha' : null) : null} />
+          <div className={`palco ${mostrado?.critico ? `palco-${mostrado.critico}` : ''}`}>
+            <button className="palco-area" onClick={rolarMesa} aria-label={`Rolar ${formulaMesa || 'd20'}`}>
+              {usar2d ? (
+                <span className={`palco-varios ${girando ? 'tremendo' : ''}`}>
+                  {(faces.length ? faces : [{ lados: 20, v: 20, mantido: true }]).slice(0, 30).map((f, i) => (
+                    <Dado key={i} lados={LADOS_3D.includes(f.lados) ? f.lados : 20} valor={f.v}
+                      tamanho={faces.length > 8 ? 56 : faces.length > 1 ? 76 : 140} className={f.mantido ? '' : 'descartado'} />
                   ))}
-                  {faces.length > 20 && <span className="mais-dados">+{faces.length - 20}</span>}
+                  {faces.length > 30 && <span className="mais-dados">+{faces.length - 30}</span>}
                 </span>
               ) : (
-                <Dado lados={mostrado && !mostrado.pendente ? mostrado.lados : lados} valor={valorNoDado} tamanho={150} girando={girando}
-                  critico={!girando ? mostrado?.critico : null} />
+                <Suspense fallback={<span className="carregando"><Estrela tamanho={40} /></span>}>
+                  <Mesa3D dados={fisicos} rolagemId={rolagemId} cor={cor.cor} onFim={terminar} onSemWebgl={() => setSem3d(true)} />
+                </Suspense>
               )}
             </button>
+
             <div className="palco-texto" aria-live="polite">
-              {!mostrado && <p className="suave">Clique no dado para rolar {montarFormula({ qtd, lados, mod })}.</p>}
-              {mostrado && !girando && (
+              {!mostrado && !girando && <p className="suave">Clique na mesa para rolar {formulaMesa || 'd20'}.</p>}
+              {girando && <p className="suave">Rolando…</p>}
+              {mostrado && (
                 <>
                   {mostrado.critico === 'sucesso' && <div className="selo-critico sucesso">Crítico!</div>}
                   {mostrado.critico === 'falha' && <div className="selo-critico falha">Falha crítica</div>}
@@ -165,9 +175,9 @@ export default function Dados() {
                   <div className="detalhe">
                     {mostrado.rotulo && <strong>{mostrado.rotulo} · </strong>}
                     {mostrado.formula}
-                    {(mostrado.grupos.length > 1 || mostrado.grupos[0]?.dados.length > 1 || /[+-]/.test(mostrado.formula)) && (
+                    {(faces.length > 1 || /[+-]/.test(mostrado.formula)) && (
                       <> → {mostrado.grupos.map((g, i) => (
-                        <span key={i} className="grupo">
+                        <span key={i} className="grupo" title={`d${g.lados}`}>
                           {g.dados.map((d, j) => (
                             <span key={j} className={`face ${d.mantido ? '' : 'descartado'} ${g.lados === 20 && d.mantido && d.v === 20 ? 'nat20' : ''} ${g.lados === 20 && d.mantido && d.v === 1 ? 'nat1' : ''}`}>{d.v}</span>
                           ))}
@@ -177,41 +187,62 @@ export default function Dados() {
                   </div>
                 </>
               )}
-              {girando && <p className="suave">Rolando…</p>}
             </div>
           </div>
 
           <div className="bloco-dados">
-            <p className="rotulo-bloco">Dados</p>
-            <div className="seletor-dados" role="radiogroup" aria-label="Tipo de dado">
+            <p className="rotulo-bloco">Clique para colocar na mesa</p>
+            <div className="seletor-dados">
               {LADOS.map((l) => (
-                <button key={l} role="radio" aria-checked={lados === l} className={`opcao-dado ${lados === l ? 'ativo' : ''}`}
-                  onClick={() => setLados(l)} onDoubleClick={() => rolar(montarFormula({ qtd, lados: l, mod }), null)}>
+                <button key={l} className={`opcao-dado ${mesa[l] ? 'ativo' : ''}`} onClick={() => adicionar(l)} aria-label={`Adicionar um d${l}`}>
                   <Dado lados={l} tamanho={54} />
                   <span>d{l}</span>
+                  {mesa[l] > 0 && <span className="contagem">{mesa[l]}</span>}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="linha-controles">
-            <Contador rotulo="Quantidade" valor={qtd} setValor={setQtd} min={1} max={30} />
-            <Contador rotulo="Modificador" valor={mod} setValor={setMod} min={-30} max={30} mostrarSinal />
-            <button className={`botao-icone som ${som ? 'ligado' : ''}`} onClick={() => setSom((s) => !s)}
-              aria-label={som ? 'Desligar som' : 'Ligar som'} title={som ? 'Som ligado' : 'Som desligado'}>
-              {som ? '🔊' : '🔇'}
+          <div className="mesa-montada">
+            {totalNaMesa === 0 ? (
+              <p className="suave" style={{ margin: 0 }}>A mesa está vazia. Clique nos dados acima.</p>
+            ) : (
+              <div className="fichas">
+                {[...LADOS].reverse().filter((l) => mesa[l] > 0).map((l) => (
+                  <span key={l} className="ficha-dado">
+                    <button onClick={() => tirar(l)} aria-label={`Tirar um d${l}`}>−</button>
+                    <strong>{mesa[l]}d{l}</strong>
+                    <button onClick={() => adicionar(l)} aria-label={`Adicionar um d${l}`}>+</button>
+                  </span>
+                ))}
+                <button className="limpar-mesa" onClick={() => setMesa({})}>Limpar mesa</button>
+              </div>
+            )}
+            <div className="linha-controles">
+              <div className="contador">
+                <span className="contador-rotulo">Modificador</span>
+                <div className="contador-controles">
+                  <button onClick={() => setMod((m) => Math.max(-30, m - 1))} aria-label="Diminuir modificador">−</button>
+                  <output aria-live="polite">{mod > 0 ? `+${mod}` : mod}</output>
+                  <button onClick={() => setMod((m) => Math.min(30, m + 1))} aria-label="Aumentar modificador">+</button>
+                </div>
+              </div>
+              <button className={`botao-icone som ${som ? 'ligado' : ''}`} onClick={() => setSom((s) => !s)}
+                aria-label={som ? 'Desligar som' : 'Ligar som'} title={som ? 'Som ligado' : 'Som desligado'}>
+                {som ? '🔊' : '🔇'}
+              </button>
+            </div>
+            <button className="botao grande" onClick={rolarMesa} disabled={girando || totalNaMesa === 0}>
+              {totalNaMesa === 0 ? 'Coloque dados na mesa' : `Rolar ${formulaMesa.replace(/\+/g, ' + ').replace(/-/g, ' − ')}`}
             </button>
           </div>
-          <button className="botao grande" onClick={() => rolar(montarFormula({ qtd, lados, mod }), null)}>
-            Rolar {montarFormula({ qtd, lados, mod })}
-          </button>
 
           <div className="bloco-dados">
             <p className="rotulo-bloco">Teste de d20 {mod !== 0 && <span className="suave">(modificador {mod > 0 ? '+' : ''}{mod})</span>}</p>
             <div className="trio">
-              <button className="botao secundario" onClick={() => testeD20('desvantagem')}>Desvantagem</button>
-              <button className="botao" onClick={() => testeD20('normal')}>Rolar d20</button>
-              <button className="botao secundario" onClick={() => testeD20('vantagem')}>Vantagem</button>
+              <button className="botao secundario" onClick={() => testeD20('desvantagem')} disabled={girando}>Desvantagem</button>
+              <button className="botao" onClick={() => testeD20('normal')} disabled={girando}>Rolar d20</button>
+              <button className="botao secundario" onClick={() => testeD20('vantagem')} disabled={girando}>Vantagem</button>
             </div>
           </div>
 
@@ -219,8 +250,8 @@ export default function Dados() {
             <p className="rotulo-bloco">Fórmula livre</p>
             <form className="formula" onSubmit={(e) => { e.preventDefault(); rolar(formula, null) }}>
               <input value={formula} onChange={(e) => { setFormula(e.target.value); setErro('') }}
-                placeholder="Ex.: 2d6+3, 4d6kh3, 1d8+1d6" aria-label="Fórmula de dados" aria-invalid={Boolean(erro)} />
-              <button className="botao">Rolar</button>
+                placeholder="Ex.: 2d6+1d20+3, 4d6kh3" aria-label="Fórmula de dados" aria-invalid={Boolean(erro)} />
+              <button className="botao" disabled={girando}>Rolar</button>
             </form>
             {erro && <p className="erro-formula">{erro}</p>}
             <p className="ajuda-formula">
@@ -230,7 +261,8 @@ export default function Dados() {
 
           <div className="atalhos">
             {ATALHOS.map((a) => (
-              <button key={a.nome} className="atalho" onClick={() => rolar(a.formula || (mod ? `d20${mod > 0 ? '+' : ''}${mod}` : 'd20'), a.nome)}>
+              <button key={a.nome} className="atalho" disabled={girando}
+                onClick={() => rolar(a.formula || (mod ? `d20${mod > 0 ? '+' : ''}${mod}` : 'd20'), a.nome)}>
                 <strong>{a.nome}</strong><small>{a.desc}</small>
               </button>
             ))}
