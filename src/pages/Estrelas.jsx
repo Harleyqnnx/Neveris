@@ -195,7 +195,7 @@ export default function Estrelas() {
       </div>
 
       <div className="sobretitulo ceu-amor-desde"><Estrela tamanho={12} /> Desde 18 de outubro de 2025 <Estrela tamanho={12} /></div>
-      <p className="ceu-amor-frase">Que cada dia mais nosso céu fique cheios de estrelas.</p>
+      <p className="sobretitulo ceu-amor-frase">Que cada dia mais nosso céu fique cheio de estrelas.</p>
     </section>
   )
 }

@@ -1236,3 +1236,10 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .constelacao-linhas polyline { fill: none; stroke: color-mix(in srgb, var(--mist) 45%, transparent); stroke-width: 1.3;
   stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 [data-tema='claro'] .constelacao-linhas polyline { stroke: color-mix(in srgb, var(--plum) 40%, transparent); }
+
+/* textos do céu: mesma fonte do "Desde…", na cor da paleta que mais contrasta com o fundo */
+.ceu-amor-desde, .ceu-amor-frase { color: var(--mist); }
+[data-tema='claro'] .ceu-amor-desde, [data-tema='claro'] .ceu-amor-frase { color: var(--void); }
+.ceu-amor-desde svg, .ceu-amor-frase svg { color: inherit; }
+.ceu-amor-frase.sobretitulo { display: block; font-family: var(--fonte-texto); font-style: normal; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .22em; line-height: 1.6; font-size: clamp(.9rem, 1.5vw, 1.1rem); margin: 0; }
