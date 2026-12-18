@@ -145,8 +145,8 @@ export default function EditarPersonagem() {
     }
     const { data: vNovos } = await supabase.from('personagem_vinculos').select('id, de_id, para_id, relacao').or(`de_id.eq.${pid},para_id.eq.${pid}`)
     vinculosAntes.current = (vNovos || []).map((v) => ({ id: v.id, outro: v.de_id === pid ? v.para_id : v.de_id, relacao: v.relacao || '' }))
-    setMsg({ texto: 'Salvo!' })
-    if (novo) navegar(`/admin/personagem/${data.id}`, { replace: true })
+    // depois de salvar, vai direto para a ficha
+    navegar(`/personagem/${dados.slug}`)
   }
 
   async function excluir() {
