@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
 import JanelaEscolha from '../../components/JanelaEscolha'
+import CampoImagem, { prepararImagem } from '../../components/CampoImagem'
 import { CATEGORIAS, TIPOS } from '../../lib/dados'
 import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
@@ -25,6 +26,7 @@ export default function EditarPersonagem() {
   const [msg, setMsg] = useState(null)
   const [opcoesTag, setOpcoesTag] = useState([]) // criaturas e entidades do Bestiário
   const [tags, setTags] = useState([]) // ids das tags desta ficha
+  const [retrato, setRetrato] = useState({ url: '', original: null, ajuste: null, alterado: false })
   const [opcoesCronica, setOpcoesCronica] = useState([])
   const [cronicas, setCronicas] = useState([]) // ids das crônicas em que aparece
   const [opcoesPessoa, setOpcoesPessoa] = useState([]) // Escolhidos e personagens
@@ -54,7 +56,10 @@ export default function EditarPersonagem() {
   useEffect(() => {
     if (novo) return
     supabase.from('personagens').select('*').eq('id', id).single().then(({ data }) => {
-      if (data) setP({ ...VAZIO, ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v ?? VAZIO[k] ?? ''])) })
+      if (data) {
+        setP({ ...VAZIO, ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v ?? VAZIO[k] ?? ''])) })
+        setRetrato({ url: data.imagem_url || '', original: data.imagem_original, ajuste: data.imagem_ajuste, alterado: false })
+      }
       setCarregando(false)
     })
   }, [id, novo])
@@ -65,14 +70,6 @@ export default function EditarPersonagem() {
       const prox = { ...atual, [campo]: valor }
       return prox
     })
-  }
-
-  async function enviarRetrato(e) {
-    const arq = e.target.files?.[0]; if (!arq) return
-    setEnviando(true); setMsg(null)
-    try { const url = await enviarImagem(arq, 'personagens'); setP((a) => ({ ...a, imagem_url: url })) }
-    catch (err) { setMsg({ erro: true, texto: 'Não foi possível enviar a imagem: ' + err.message }) }
-    setEnviando(false); e.target.value = ''
   }
 
   async function enviarGaleria(e) {
@@ -89,8 +86,16 @@ export default function EditarPersonagem() {
     e.preventDefault()
     setSalvando(true); setMsg(null)
     const { id: _id, created_at, updated_at, cronica_personagens, ...campos } = p
+    let img
+    try {
+      img = await prepararImagem(retrato, { pasta: 'personagens', aspecto: 3 / 4, larguraMax: 1200 })
+    } catch (err) {
+      setSalvando(false)
+      return setMsg({ erro: true, texto: 'Não foi possível preparar o retrato: ' + err.message })
+    }
     const dados = {
       ...campos,
+      imagem_url: img.url, imagem_original: img.original, imagem_ajuste: img.ajuste,
       // o endereço da página é criado sozinho a partir do nome e não muda depois
       slug: (!novo && campos.slug) ? campos.slug : await slugLivre('personagens', campos.nome, novo ? null : id),
       ordem: Number(campos.ordem) || 0,
@@ -175,16 +180,7 @@ export default function EditarPersonagem() {
       <form className="cartao-form" onSubmit={salvar}>
         <div className="form-grade">
           <div>
-            <div className="campo">
-              <label>Retrato</label>
-              <button type="button" className="envio-imagem" onClick={() => inputRetrato.current.click()}>
-                {p.imagem_url ? <img src={p.imagem_url} alt="" /> :
-                  <span><Estrela tamanho={28} style={{ margin: '0 auto 8px', color: 'var(--brilho)' }} />
-                    {enviando ? 'Enviando…' : 'Clique para enviar a imagem'}</span>}
-              </button>
-              <input ref={inputRetrato} type="file" accept="image/*" hidden onChange={enviarRetrato} />
-              {p.imagem_url && <button type="button" className="botao pequeno secundario" onClick={() => setP((a) => ({ ...a, imagem_url: '' }))}>Remover retrato</button>}
-            </div>
+            <CampoImagem rotulo="Retrato" valor={retrato} onMudar={setRetrato} aspecto={3 / 4} pasta="personagens" colarNaPagina />
 
             <div className="campo">
               <label>Artes extras</label>

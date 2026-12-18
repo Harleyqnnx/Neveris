@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Carregando } from '../../components/Comuns'
-import { Mapa as IconeMapa } from '../../components/Icones'
+import CampoImagem from '../../components/CampoImagem'
 import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = { titulo: '', slug: '', regiao: '', descricao: '', imagem_url: '', publico: true, ordem: 0 }
@@ -17,6 +17,7 @@ export default function EditarMapa() {
   const [enviando, setEnviando] = useState(false)
   const [msg, setMsg] = useState(null)
   const inputImagem = useRef()
+  const [imagem, setImagem] = useState({ url: '' })
   const [historias, setHistorias] = useState([])
   const [ligadas, setLigadas] = useState([])
 
@@ -27,7 +28,10 @@ export default function EditarMapa() {
     if (novo) return
     supabase.from('cronica_mapas').select('cronica_id').eq('mapa_id', id).then(({ data }) => setLigadas((data || []).map((x) => x.cronica_id)))
     supabase.from('mapas').select('*').eq('id', id).single().then(({ data }) => {
-      if (data) setM({ ...VAZIO, ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v ?? VAZIO[k] ?? ''])) })
+      if (data) {
+        setM({ ...VAZIO, ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v ?? VAZIO[k] ?? ''])) })
+        setImagem({ url: data.imagem_url || '' })
+      }
       setCarregando(false)
     })
   }, [id, novo])
@@ -40,21 +44,13 @@ export default function EditarMapa() {
     })
   }
 
-  async function enviar(e) {
-    const arq = e.target.files?.[0]; if (!arq) return
-    if (arq.size > 25 * 1024 * 1024) { setMsg({ erro: true, texto: 'A imagem passa de 25 MB. Exporte numa resolução menor ou em JPG/WebP.' }); return }
-    setEnviando(true); setMsg(null)
-    try { const url = await enviarImagem(arq, 'mapas'); setM((a) => ({ ...a, imagem_url: url })) }
-    catch (err) { setMsg({ erro: true, texto: 'Não foi possível enviar a imagem: ' + err.message }) }
-    setEnviando(false); e.target.value = ''
-  }
-
   async function salvar(e) {
     e.preventDefault()
+    if (imagem.url?.startsWith('blob:')) return setMsg({ erro: true, texto: 'A imagem ainda está sendo enviada. Espere um instante e salve de novo.' })
     setSalvando(true); setMsg(null)
     const dados = {
       titulo: m.titulo, slug: (!novo && m.slug) ? m.slug : await slugLivre('mapas', m.titulo, novo ? null : id), regiao: m.regiao.trim() || null,
-      descricao: m.descricao || null, imagem_url: m.imagem_url || null, publico: m.publico, ordem: Number(m.ordem) || 0,
+      descricao: m.descricao || null, imagem_url: imagem.url || null, publico: m.publico, ordem: Number(m.ordem) || 0,
     }
     const { data, error } = novo
       ? await supabase.from('mapas').insert(dados).select('id').single()
@@ -97,21 +93,10 @@ export default function EditarMapa() {
       {msg && <div className={`aviso ${msg.erro ? '' : 'ok'}`}>{msg.texto}</div>}
 
       <form className="cartao-form" onSubmit={salvar}>
-        <div className="campo">
-          <label>Imagem do mapa</label>
-          <small>PNG, JPG ou WebP, até 25 MB. Quanto maior a resolução, mais dá para aproximar.</small>
-          <button type="button" className="envio-imagem mapa" onClick={() => inputImagem.current.click()}>
-            {m.imagem_url ? <img src={m.imagem_url} alt="" /> :
-              <span><IconeMapa width="32" height="32" style={{ margin: '0 auto 8px', color: 'var(--brilho)' }} />
-                {enviando ? 'Enviando…' : 'Clique para enviar o mapa'}</span>}
-          </button>
-          <input ref={inputImagem} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={enviar} />
-          {m.imagem_url && (
-            <button type="button" className="botao pequeno secundario" onClick={() => inputImagem.current.click()} disabled={enviando}>
-              {enviando ? 'Enviando…' : 'Trocar imagem'}
-            </button>
-          )}
-        </div>
+        <CampoImagem
+          rotulo="Imagem do mapa" valor={imagem} onMudar={setImagem} ajustavel={false} aspecto={16 / 9} pasta="mapas" colarNaPagina
+          ajuda="PNG, JPG ou WebP, até 25 MB. O mapa aparece sempre inteiro no site; quanto maior a resolução, mais dá para aproximar."
+        />
 
         <div className="linha-campos">
           <div className="campo">

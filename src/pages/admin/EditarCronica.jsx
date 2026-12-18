@@ -5,6 +5,7 @@ import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
 import { CATEGORIAS, TIPOS } from '../../lib/dados'
 import JanelaEscolha from '../../components/JanelaEscolha'
+import CampoImagem, { prepararImagem } from '../../components/CampoImagem'
 import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = { titulo: '', slug: '', categoria: 'historia', resumo: '', conteudo: '', capa_url: '', publico: true }
@@ -15,6 +16,7 @@ export default function EditarCronica() {
   const navegar = useNavigate()
   const [c, setC] = useState(VAZIO)
   const [ligados, setLigados] = useState([])
+  const [capa, setCapa] = useState({ url: '', original: null, ajuste: null, alterado: false })
   const [todos, setTodos] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
@@ -35,6 +37,7 @@ export default function EditarCronica() {
         const { cronica_personagens, ...resto } = cron.data
         setC({ ...VAZIO, ...Object.fromEntries(Object.entries(resto).map(([k, v]) => [k, v ?? ''])) })
         setLigados(cronica_personagens.map((l) => l.personagem_id))
+        setCapa({ url: resto.capa_url || '', original: resto.capa_original, ajuste: resto.capa_ajuste, alterado: false })
       }
       setCarregando(false)
     })
@@ -48,14 +51,6 @@ export default function EditarCronica() {
       if (campo === 'categoria' && !publicoManual.current) prox.publico = valor !== 'rascunho'
       return prox
     })
-  }
-
-  async function enviarCapa(e) {
-    const arq = e.target.files?.[0]; if (!arq) return
-    setEnviando(true)
-    try { const url = await enviarImagem(arq, 'cronicas'); setC((a) => ({ ...a, capa_url: url })) }
-    catch (err) { setMsg({ erro: true, texto: err.message }) }
-    setEnviando(false); e.target.value = ''
   }
 
   // Envia uma imagem e coloca no fim do texto
@@ -72,9 +67,17 @@ export default function EditarCronica() {
   async function salvar(e) {
     e.preventDefault()
     setSalvando(true); setMsg(null)
+    let img
+    try {
+      img = await prepararImagem(capa, { pasta: 'cronicas', aspecto: 16 / 9, larguraMax: 1800 })
+    } catch (err) {
+      setSalvando(false)
+      return setMsg({ erro: true, texto: 'Não foi possível preparar a capa: ' + err.message })
+    }
     const dados = {
+      capa_original: img.original, capa_ajuste: img.ajuste,
       titulo: c.titulo, slug: (!novo && c.slug) ? c.slug : await slugLivre('cronicas', c.titulo, novo ? null : id), categoria: c.categoria,
-      resumo: c.resumo || null, conteudo: c.conteudo || null, capa_url: c.capa_url || null, publico: c.publico,
+      resumo: c.resumo || null, conteudo: c.conteudo || null, capa_url: img.url, publico: c.publico,
     }
     const { data, error } = novo
       ? await supabase.from('cronicas').insert(dados).select('id').single()
@@ -117,15 +120,7 @@ export default function EditarCronica() {
       <form className="cartao-form" onSubmit={salvar}>
         <div className="form-grade">
           <div>
-            <div className="campo">
-              <label>Capa</label>
-              <button type="button" className="envio-imagem largo" onClick={() => inputCapa.current.click()}>
-                {c.capa_url ? <img src={c.capa_url} alt="" /> :
-                  <span><Estrela tamanho={24} style={{ margin: '0 auto 6px', color: 'var(--brilho)' }} />{enviando ? 'Enviando…' : 'Enviar capa (opcional)'}</span>}
-              </button>
-              <input ref={inputCapa} type="file" accept="image/*" hidden onChange={enviarCapa} />
-              {c.capa_url && <button type="button" className="botao pequeno secundario" onClick={() => setC((a) => ({ ...a, capa_url: '' }))}>Remover capa</button>}
-            </div>
+            <CampoImagem rotulo="Capa (opcional)" valor={capa} onMudar={setCapa} aspecto={16 / 9} pasta="cronicas" colarNaPagina />
             <div className="campo">
               <label htmlFor="categoria">Categoria</label>
               <select id="categoria" value={c.categoria} onChange={mudar('categoria')}>

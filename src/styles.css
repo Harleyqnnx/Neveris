@@ -1255,3 +1255,26 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .vinculo-texto strong { font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vinculo-texto input { padding: 4px 8px !important; font-size: .8rem !important; border-radius: 8px !important; min-height: 0 !important; }
 .vinculos-escolhidos .tag-tirar { color: var(--texto-suave); font-size: 1.2rem; }
+
+/* campo de imagem com pré-visualização e ajuste */
+.quadro-imagem { position: relative; width: 100%; overflow: hidden; border-radius: var(--raio); border: 1.5px dashed var(--borda);
+  background: var(--superficie-2); cursor: pointer; outline: none; touch-action: none; user-select: none; }
+.quadro-imagem:focus-visible { border-color: var(--magia); box-shadow: 0 0 0 3px color-mix(in srgb, var(--magia) 30%, transparent); }
+.quadro-imagem.com-imagem { border-style: solid; background: #0B080F; }
+.quadro-imagem.ajustavel { cursor: grab; }
+.quadro-imagem.ajustavel:active { cursor: grabbing; }
+.quadro-imagem.soltando { border-color: var(--brilho); border-style: solid; }
+.quadro-imagem img { position: absolute; max-width: none; pointer-events: none; }
+.quadro-vazio { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 16px; text-align: center; color: var(--texto-suave); }
+.quadro-vazio svg { color: var(--brilho); }
+.quadro-vazio strong { color: var(--texto-forte); font-size: .95rem; }
+.quadro-vazio small { font-size: .78rem; }
+.quadro-enviando { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px;
+  background: rgba(8, 6, 11, .75); color: #fff; font-size: .78rem; font-weight: 700; }
+.quadro-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.quadro-zoom { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; font-size: .78rem; font-weight: 700; color: var(--texto-suave); }
+.quadro-zoom input { flex: 1; accent-color: var(--brilho); }
+.quadro-erro { color: var(--destaque) !important; }
+.campo-imagem > small { display: block; margin-top: 6px; }
+.quadro-zoom input[type="range"] { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; min-height: 0 !important; height: 20px; }

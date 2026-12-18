@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Estrela } from './Icones'
+import { enviarImagem } from '../lib/supabase'
+
+// Campo de imagem dos editores: clicar, arrastar o arquivo ou colar (Ctrl+V).
+// Mostra a imagem no formato em que ela vai aparecer no site; dá para arrastar e aproximar.
+// Por padrão a imagem fica centralizada.
+//
+// valor: { url, original, ajuste: { x, y, zoom }, alterado, previa }
+//   url: a imagem que o site mostra (já recortada)
+//   original: a imagem inteira, guardada para poder reajustar
+//   ajuste: centro do recorte (0 a 1 da largura/altura da original) e zoom (1 a 4)
+// Com ajustavel = false (mapas), a imagem é mostrada inteira, sem recorte.
+
+export const CENTRO = { x: 0.5, y: 0.5, zoom: 1 }
+const ZOOM_MAX = 4
+
+const ehTextoLongo = (el) => el && (el.tagName === 'TEXTAREA' || el.isContentEditable)
+
+function imagemDoEvento(dados) {
+  for (const item of dados?.items || []) {
+    if (item.kind === 'file' && item.type.startsWith('image/')) return item.getAsFile()
+  }
+  for (const f of dados?.files || []) if (f.type.startsWith('image/')) return f
+  return null
+}
+
+// tamanho do recorte (em px da original) para a proporção do quadro e o zoom
+function recorte(iw, ih, aspecto, ajuste) {
+  let cw, ch
+  if (iw / ih > aspecto) { ch = ih; cw = ih * aspecto } else { cw = iw; ch = iw / aspecto }
+  cw /= ajuste.zoom; ch /= ajuste.zoom
+  const cx = Math.min(Math.max(ajuste.x * iw, cw / 2), iw - cw / 2)
+  const cy = Math.min(Math.max(ajuste.y * ih, ch / 2), ih - ch / 2)
+  return { sx: cx - cw / 2, sy: cy - ch / 2, cw, ch, cx, cy }
+}
+
+function limitar(ajuste, iw, ih, aspecto) {
+  const r = recorte(iw, ih, aspecto, ajuste)
+  return { ...ajuste, x: r.cx / iw, y: r.cy / ih }
+}
+
+function carregar(src) {
+  return new Promise((ok, falha) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => ok(img)
+    img.onerror = () => falha(new Error('Não foi possível abrir a imagem para recortar.'))
+    img.src = src
+  })
+}
+
+// Na hora de salvar: gera e envia o recorte, se a imagem ou o ajuste mudaram
+export async function prepararImagem(valor, { pasta, aspecto, ajustavel = true, larguraMax = 1400 }) {
+  if (!valor?.url) return { url: null, original: null, ajuste: null }
+  if (valor.url.startsWith('blob:')) throw new Error('a imagem ainda está sendo enviada. Espere um instante e salve de novo.')
+  if (!ajustavel || !valor.alterado) return { url: valor.url, original: valor.original || null, ajuste: valor.ajuste || null }
+  const original = valor.original || valor.url
+  const img = await carregar(valor.previa || original)
+  const { sx, sy, cw, ch } = recorte(img.naturalWidth, img.naturalHeight, aspecto, valor.ajuste || CENTRO)
+  const escala = Math.min(1, larguraMax / cw)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(cw * escala)
+  canvas.height = Math.round(ch * escala)
+  const g = canvas.getContext('2d')
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(img, sx, sy, cw, ch, 0, 0, canvas.width, canvas.height)
+  const png = /\.png($|\?)/i.test(original) || valor.tipo === 'image/png'
+  const tipo = png ? 'image/png' : 'image/jpeg'
+  const blob = await new Promise((ok) => canvas.toBlob(ok, tipo, 0.92))
+  const arquivo = new File([blob], png ? 'recorte.png' : 'recorte.jpg', { type: tipo })
+  const url = await enviarImagem(arquivo, pasta)
+  return { url, original, ajuste: valor.ajuste || CENTRO }
+}
+
+export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, pasta, ajustavel = true, colarNaPagina = false, ajuda, limiteMB = 25 }) {
+  const quadro = useRef(null)
+  const entrada = useRef(null)
+  const arraste = useRef(null)
+  const [tamQuadro, setTamQuadro] = useState({ w: 0, h: 0 })
+  const [natural, setNatural] = useState(null)
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState('')
+  const [soltando, setSoltando] = useState(false)
+  const valorRef = useRef(valor)
+  valorRef.current = valor
+
+  const src = valor?.previa || valor?.original || valor?.url
+  const ajuste = valor?.ajuste || CENTRO
+
+  useEffect(() => {
+    const el = quadro.current
+    if (!el) return
+    const medir = () => setTamQuadro({ w: el.clientWidth, h: el.clientHeight })
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => { setNatural(null) }, [src])
+
+  const receber = useCallback(async (arquivo) => {
+    if (!arquivo || !arquivo.type.startsWith('image/')) return
+    if (arquivo.size > limiteMB * 1024 * 1024) { setErro(`A imagem passa de ${limiteMB} MB. Exporte numa resolução menor ou em JPG/WebP.`); return }
+    setErro(''); setEnviando(true)
+    const previa = URL.createObjectURL(arquivo)
+    onMudar({ url: previa, original: null, previa, ajuste: CENTRO, alterado: true, tipo: arquivo.type })
+    try {
+      const original = await enviarImagem(arquivo, pasta)
+      const atual = valorRef.current
+      if (atual?.previa === previa) onMudar({ ...atual, url: original, original })
+    } catch (e) {
+      setErro('Não foi possível enviar a imagem: ' + e.message)
+      onMudar({ url: '', original: null, ajuste: null, alterado: true })
+    } finally {
+      setEnviando(false)
+    }
+  }, [onMudar, pasta, limiteMB])
+
+  // colar com Ctrl+V em qualquer lugar da página (menos dentro de um texto longo)
+  useEffect(() => {
+    if (!colarNaPagina) return
+    const colar = (e) => {
+      if (ehTextoLongo(e.target) && !quadro.current?.contains(e.target)) return
+      const arquivo = imagemDoEvento(e.clipboardData)
+      if (!arquivo) return
+      e.preventDefault()
+      receber(arquivo)
+    }
+    document.addEventListener('paste', colar)
+    return () => document.removeEventListener('paste', colar)
+  }, [colarNaPagina, receber])
+
+  function mudarAjuste(fn) {
+    if (!natural || !ajustavel) return
+    const atual = valorRef.current
+    const novo = limitar(fn(atual.ajuste || CENTRO), natural.w, natural.h, aspecto)
+    onMudar({ ...atual, ajuste: novo, alterado: true })
+  }
+
+  // posição e tamanho da imagem dentro do quadro
+  let estilo = {}
+  if (natural && tamQuadro.w) {
+    if (ajustavel) {
+      const r = recorte(natural.w, natural.h, aspecto, ajuste)
+      const k = tamQuadro.w / r.cw
+      estilo = { width: natural.w * k, height: natural.h * k, left: -r.sx * k, top: -r.sy * k }
+    } else {
+      const k = Math.min(tamQuadro.w / natural.w, tamQuadro.h / natural.h)
+      estilo = { width: natural.w * k, height: natural.h * k, left: (tamQuadro.w - natural.w * k) / 2, top: (tamQuadro.h - natural.h * k) / 2 }
+    }
+  }
+
+  function baixo(e) {
+    if (!src) { entrada.current?.click(); return }
+    if (!ajustavel || !natural) return
+    quadro.current.setPointerCapture(e.pointerId)
+    arraste.current = { x: e.clientX, y: e.clientY }
+  }
+  function mover(e) {
+    if (!arraste.current || !natural) return
+    const dx = e.clientX - arraste.current.x, dy = e.clientY - arraste.current.y
+    arraste.current = { x: e.clientX, y: e.clientY }
+    const k = estilo.width / natural.w // px de tela por px da original
+    mudarAjuste((a) => ({ ...a, x: a.x - dx / k / natural.w, y: a.y - dy / k / natural.h }))
+  }
+  function cima() { arraste.current = null }
+
+  useEffect(() => {
+    const el = quadro.current
+    if (!el) return
+    const roda = (e) => {
+      if (!src || !ajustavel || !natural) return
+      e.preventDefault()
+      mudarAjuste((a) => ({ ...a, zoom: Math.min(ZOOM_MAX, Math.max(1, a.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))) }))
+    }
+    el.addEventListener('wheel', roda, { passive: false })
+    return () => el.removeEventListener('wheel', roda)
+  })
+
+  return (
+    <div className="campo campo-imagem">
+      <label>{rotulo}</label>
+      <div
+        ref={quadro}
+        tabIndex={0}
+        role="button"
+        aria-label={src ? `${rotulo}: arraste para ajustar` : `${rotulo}: clique, arraste ou cole uma imagem`}
+        className={`quadro-imagem ${src ? 'com-imagem' : ''} ${ajustavel && src ? 'ajustavel' : ''} ${soltando ? 'soltando' : ''}`}
+        style={{ aspectRatio: aspecto }}
+        onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
+        onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !src) { e.preventDefault(); entrada.current?.click() } }}
+        onPaste={(e) => { const f = imagemDoEvento(e.clipboardData); if (f) { e.preventDefault(); e.stopPropagation(); receber(f) } }}
+        onDragOver={(e) => { e.preventDefault(); setSoltando(true) }}
+        onDragLeave={() => setSoltando(false)}
+        onDrop={(e) => { e.preventDefault(); setSoltando(false); receber(imagemDoEvento(e.dataTransfer)) }}
+      >
+        {src ? (
+          <img src={src} alt="" draggable="false" style={estilo}
+            onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+        ) : (
+          <span className="quadro-vazio">
+            <Estrela tamanho={28} />
+            <strong>Clique, arraste ou cole</strong>
+            <small>Ctrl+V cola a imagem copiada</small>
+          </span>
+        )}
+        {enviando && <span className="quadro-enviando">Enviando…</span>}
+      </div>
+      <input ref={entrada} type="file" accept="image/*" hidden onChange={(e) => { receber(e.target.files?.[0]); e.target.value = '' }} />
+
+      {src && (
+        <div className="quadro-controles">
+          {ajustavel && (
+            <>
+              <label className="quadro-zoom">
+                <span>Zoom</span>
+                <input type="range" min="1" max={ZOOM_MAX} step="0.01" value={ajuste.zoom}
+                  onChange={(e) => mudarAjuste((a) => ({ ...a, zoom: Number(e.target.value) }))} aria-label="Zoom da imagem" />
+              </label>
+              <button type="button" className="botao pequeno secundario" onClick={() => mudarAjuste(() => CENTRO)}>Centralizar</button>
+            </>
+          )}
+          <button type="button" className="botao pequeno secundario" onClick={() => entrada.current?.click()}>Trocar</button>
+          <button type="button" className="botao pequeno secundario" onClick={() => onMudar({ url: '', original: null, ajuste: null, alterado: true })}>Remover</button>
+        </div>
+      )}
+      {src && ajustavel && <small>Arraste a imagem para ajustar o enquadramento. Assim ela vai aparecer no site.</small>}
+      {ajuda && <small>{ajuda}</small>}
+      {erro && <small className="quadro-erro">{erro}</small>}
+    </div>
+  )
+}
