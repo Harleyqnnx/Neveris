@@ -30,11 +30,10 @@ export default function Inicio() {
         <div className="hero-conteudo">
           <div className="sobretitulo"><Estrela tamanho={12} /> Um universo de RPG <Estrela tamanho={12} /></div>
           <h1>Neveris</h1>
-          <p className="lema">A Terra que você conhece — mas não como você a conhece.</p>
+          <p className="lema">Que a luz de Vesperos nos guie.</p>
           <p className="intro">
-            Os mesmos continentes, as mesmas cidades, o mesmo céu. Só que aqui a física
-            se dobra, academias mágicas formam quem carrega o dom, e os humanos nunca
-            estiveram sozinhos.
+            Formado pelo desejo de seus idealizadores e regido pelo deus mariposa.
+            O que começou como uma intenção, tomou forma de um universo.
           </p>
           <div className="botoes">
             <Link to="/escolhidos" className="botao"><Coroa width="18" height="18" /> Conhecer os Escolhidos</Link>
