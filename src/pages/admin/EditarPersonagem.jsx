@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
-import EscolherTags from '../../components/EscolherTags'
-import { TIPOS } from '../../lib/dados'
+import JanelaEscolha from '../../components/JanelaEscolha'
+import { CATEGORIAS, TIPOS } from '../../lib/dados'
 import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = {
@@ -25,13 +25,30 @@ export default function EditarPersonagem() {
   const [msg, setMsg] = useState(null)
   const [opcoesTag, setOpcoesTag] = useState([]) // criaturas e entidades do Bestiário
   const [tags, setTags] = useState([]) // ids das tags desta ficha
+  const [opcoesCronica, setOpcoesCronica] = useState([])
+  const [cronicas, setCronicas] = useState([]) // ids das crônicas em que aparece
+  const [opcoesPessoa, setOpcoesPessoa] = useState([]) // Escolhidos e personagens
+  const [vinculos, setVinculos] = useState([]) // [{ outro, relacao }]
+  const vinculosAntes = useRef([]) // [{ id, outro, relacao }] como estão no banco
   const inputRetrato = useRef()
   const inputGaleria = useRef()
 
   useEffect(() => {
     supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').in('tipo', ['criatura', 'entidade']).order('nome')
       .then(({ data }) => setOpcoesTag(data || []))
-    if (!novo) supabase.from('personagem_tags').select('tag_id').eq('personagem_id', id).then(({ data }) => setTags((data || []).map((x) => x.tag_id)))
+    supabase.from('cronicas').select('id, titulo, categoria, resumo, capa_url').order('titulo')
+      .then(({ data }) => setOpcoesCronica(data || []))
+    supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').in('tipo', ['escolhido', 'personagem']).order('nome')
+      .then(({ data }) => setOpcoesPessoa((data || []).filter((x) => x.id !== id)))
+    if (novo) return
+    supabase.from('personagem_tags').select('tag_id').eq('personagem_id', id).then(({ data }) => setTags((data || []).map((x) => x.tag_id)))
+    supabase.from('cronica_personagens').select('cronica_id').eq('personagem_id', id).then(({ data }) => setCronicas((data || []).map((x) => x.cronica_id)))
+    supabase.from('personagem_vinculos').select('id, de_id, para_id, relacao').or(`de_id.eq.${id},para_id.eq.${id}`).order('created_at')
+      .then(({ data }) => {
+        const lista = (data || []).map((v) => ({ id: v.id, outro: v.de_id === id ? v.para_id : v.de_id, relacao: v.relacao || '' }))
+        vinculosAntes.current = lista
+        setVinculos(lista.map(({ outro, relacao }) => ({ outro, relacao })))
+      })
   }, [id, novo])
 
   useEffect(() => {
@@ -102,6 +119,32 @@ export default function EditarPersonagem() {
       const { error: e2 } = await supabase.from('personagem_tags').insert(por.map((tag_id) => ({ personagem_id: pid, tag_id })))
       if (e2) return setMsg({ erro: true, texto: 'A ficha foi salva, mas as tags não: ' + e2.message })
     }
+    // crônicas em que aparece
+    const { data: cronAtuais } = await supabase.from('cronica_personagens').select('cronica_id').eq('personagem_id', pid)
+    const cronAntes = (cronAtuais || []).map((x) => x.cronica_id)
+    const cronTirar = cronAntes.filter((x) => !cronicas.includes(x))
+    const cronPor = cronicas.filter((x) => !cronAntes.includes(x))
+    if (cronTirar.length) await supabase.from('cronica_personagens').delete().eq('personagem_id', pid).in('cronica_id', cronTirar)
+    if (cronPor.length) {
+      const { error: e3 } = await supabase.from('cronica_personagens').insert(cronPor.map((cronica_id) => ({ cronica_id, personagem_id: pid })))
+      if (e3) return setMsg({ erro: true, texto: 'A ficha foi salva, mas as crônicas não: ' + e3.message })
+    }
+    // vínculos com outros personagens
+    const antesV = vinculosAntes.current
+    const sairam = antesV.filter((v) => !vinculos.some((n) => n.outro === v.outro))
+    if (sairam.length) await supabase.from('personagem_vinculos').delete().in('id', sairam.map((v) => v.id))
+    for (const v of vinculos) {
+      const velho = antesV.find((x) => x.outro === v.outro)
+      const relacao = v.relacao.trim() || null
+      if (!velho) {
+        const { error: e4 } = await supabase.from('personagem_vinculos').insert({ de_id: pid, para_id: v.outro, relacao })
+        if (e4 && e4.code !== '23505') return setMsg({ erro: true, texto: 'A ficha foi salva, mas os vínculos não: ' + e4.message })
+      } else if ((velho.relacao || null) !== relacao) {
+        await supabase.from('personagem_vinculos').update({ relacao }).eq('id', velho.id)
+      }
+    }
+    const { data: vNovos } = await supabase.from('personagem_vinculos').select('id, de_id, para_id, relacao').or(`de_id.eq.${pid},para_id.eq.${pid}`)
+    vinculosAntes.current = (vNovos || []).map((v) => ({ id: v.id, outro: v.de_id === pid ? v.para_id : v.de_id, relacao: v.relacao || '' }))
     setMsg({ texto: 'Salvo!' })
     if (novo) navegar(`/admin/personagem/${data.id}`, { replace: true })
   }
@@ -192,7 +235,50 @@ export default function EditarPersonagem() {
               </div>
             </div>
             {!ehFicha && <p className="suave" style={{ marginTop: -6 }}>Criaturas e entidades viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</p>}
-            {ehFicha && <EscolherTags opcoes={opcoesTag} marcadas={tags} onMudar={setTags} />}
+            <div className="escolhas-linha">
+              {ehFicha && (
+                <JanelaEscolha
+                  rotulo="Tags do Bestiário" titulo="Tags do Bestiário" ajuda="O que este personagem é."
+                  busca="Pesquisar criatura ou entidade" botaoVazio="+ Escolher tags" botaoCheio="Mudar tags"
+                  opcoes={opcoesTag.map((o) => ({ id: o.id, nome: o.nome, imagem: o.imagem_url, resumo: o.resumo || o.epiteto, etiqueta: TIPOS[o.tipo] }))}
+                  marcadas={tags} onMudar={setTags}
+                  vazio={<>Nenhuma criatura ou entidade ainda. <Link to="/admin/personagem/novo?tipo=criatura">Criar uma no Bestiário</Link>.</>}
+                />
+              )}
+              <JanelaEscolha
+                rotulo="Crônicas" titulo="Crônicas em que aparece" ajuda="Histórias, rascunhos e sessões."
+                busca="Pesquisar crônica" botaoVazio="+ Escolher crônicas" botaoCheio="Mudar crônicas"
+                opcoes={opcoesCronica.map((c) => ({ id: c.id, nome: c.titulo, imagem: c.capa_url, resumo: c.resumo, etiqueta: CATEGORIAS[c.categoria] || c.categoria }))}
+                marcadas={cronicas} onMudar={setCronicas}
+                vazio="Nenhuma crônica escrita ainda."
+              />
+              <JanelaEscolha
+                rotulo="Vínculos" titulo="Vincular a Escolhidos e personagens" ajuda="Com quem tem ligação."
+                busca="Pesquisar Escolhido ou personagem" botaoVazio="+ Vincular personagens" botaoCheio="Mudar vínculos"
+                opcoes={opcoesPessoa.map((o) => ({ id: o.id, nome: o.nome, imagem: o.imagem_url, resumo: o.resumo || o.epiteto, etiqueta: TIPOS[o.tipo] }))}
+                marcadas={vinculos.map((v) => v.outro)}
+                onMudar={(ids) => setVinculos((atual) => ids.map((outro) => atual.find((v) => v.outro === outro) || { outro, relacao: '' }))}
+                vazio="Nenhum outro Escolhido ou personagem ainda."
+                escolhidasEm={(escolhidas, tirar) => escolhidas.length > 0 && (
+                  <ul className="vinculos-escolhidos">
+                    {escolhidas.map((o) => {
+                      const v = vinculos.find((x) => x.outro === o.id)
+                      return (
+                        <li key={o.id}>
+                          <span className="vinculo-foto">{o.imagem ? <img src={o.imagem} alt="" /> : <Estrela tamanho={14} />}</span>
+                          <span className="vinculo-texto">
+                            <strong>{o.nome}</strong>
+                            <input placeholder="Relação (ex.: irmã, rival)" value={v?.relacao || ''} aria-label={`Relação com ${o.nome}`}
+                              onChange={(e) => setVinculos((atual) => atual.map((x) => (x.outro === o.id ? { ...x, relacao: e.target.value } : x)))} />
+                          </span>
+                          <button type="button" className="tag-tirar" onClick={() => tirar(o.id)} aria-label={`Tirar o vínculo com ${o.nome}`}>×</button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              />
+            </div>
             <div className="campo">
               <label htmlFor="epiteto">Epíteto / título</label>
               <input id="epiteto" placeholder="Ex.: A Guardiã de Lisboa" value={p.epiteto} onChange={mudar('epiteto')} />

@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
-import { CATEGORIAS } from '../../lib/dados'
+import { CATEGORIAS, TIPOS } from '../../lib/dados'
+import JanelaEscolha from '../../components/JanelaEscolha'
 import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = { titulo: '', slug: '', categoria: 'historia', resumo: '', conteudo: '', capa_url: '', publico: true }
@@ -26,7 +27,7 @@ export default function EditarCronica() {
   const inputImagemTexto = useRef()
 
   useEffect(() => {
-    const pedidos = [supabase.from('personagens').select('id, nome').order('nome')]
+    const pedidos = [supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').order('nome')]
     if (!novo) pedidos.push(supabase.from('cronicas').select('*, cronica_personagens(personagem_id)').eq('id', id).single())
     Promise.all(pedidos).then(([pers, cron]) => {
       setTodos(pers.data || [])
@@ -131,19 +132,13 @@ export default function EditarCronica() {
                 {Object.entries(CATEGORIAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
-            <div className="campo">
-              <label>Personagens nesta crônica</label>
-              <div className="marcar-personagens">
-                {todos.length === 0 && <small>Nenhum personagem criado ainda.</small>}
-                {todos.map((p) => (
-                  <label key={p.id}>
-                    <input type="checkbox" checked={ligados.includes(p.id)}
-                      onChange={(e) => setLigados((l) => e.target.checked ? [...l, p.id] : l.filter((x) => x !== p.id))} />
-                    <span>{p.nome}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
+            <JanelaEscolha
+              rotulo="Personagens nesta crônica" titulo="Personagens nesta crônica"
+              busca="Pesquisar personagem, criatura ou entidade" botaoVazio="+ Escolher personagens" botaoCheio="Mudar personagens"
+              opcoes={todos.map((p) => ({ id: p.id, nome: p.nome, imagem: p.imagem_url, resumo: p.resumo || p.epiteto, etiqueta: TIPOS[p.tipo] }))}
+              marcadas={ligados} onMudar={setLigados}
+              vazio="Nenhum personagem criado ainda."
+            />
             <label className="chave">
               <input type="checkbox" checked={c.publico} onChange={mudar('publico')} />
               {c.publico ? 'Pública' : 'Privada (só admins veem)'}
