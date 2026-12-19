@@ -5,6 +5,7 @@ import { Carregando } from '../components/Comuns'
 import { BUCKET, enviarImagem, supabase } from '../lib/supabase'
 
 const NOME_APP = 'Sussurro'
+const REACOES = ['❤️', '😂', '😮', '😢', '😡', '👍']
 const CONFIG_VAZIA = { modo: null, historiaId: null, euId: null }
 
 function ler(chave, padrao) {
@@ -145,6 +146,11 @@ export default function Celular() {
   const [selecionada, setSelecionada] = useState(null) // mensagem com o menu "Apagar" aberto
   const [perfilOutro, setPerfilOutro] = useState(false) // perfil de quem está do outro lado
   const [fotoPendente, setFotoPendente] = useState(null) // { arquivo, previa } antes de enviar
+  const [respondendo, setRespondendo] = useState(null) // mensagem que está sendo respondida
+  const [editando, setEditando] = useState(null) // mensagem que está sendo editada
+  const [destaque, setDestaque] = useState(null) // mensagem citada que pisca ao ser tocada
+  const [ultimaAbertaId, setUltimaAbertaId] = useState(null) // o relógio do celular segue a última conversa aberta
+  const campoTexto = useRef(null)
   const inputFoto = useRef(null)
   const [relogioAberto, setRelogioAberto] = useState(false)
   const [relogioForm, setRelogioForm] = useState({ modo: 'real', data: '', hora: '' })
@@ -312,6 +318,8 @@ export default function Celular() {
     setAberta({ contato, conversa, remetente })
     setMensagens([])
     setSelecionada(null); setPerfilOutro(false); setFotoVer(null); setRelogioAberto(false); descartarFoto()
+    setRespondendo(null); setEditando(null)
+    if (conversa) setUltimaAbertaId(conversa.id)
     if (conversa) {
       let consulta = supabase.from('mensagens').select('*').eq('conversa_id', conversa.id).order('created_at')
       // o jogador não vê o que veio antes de ele apagar a conversa
@@ -326,6 +334,23 @@ export default function Celular() {
   function escolherFoto(e) {
     const arq = e.target.files?.[0]
     e.target.value = ''
+    prepararFoto(arq)
+  }
+
+  // colar (Ctrl+V) ou arrastar uma imagem para dentro do chat
+  function imagemDe(dados) {
+    for (const item of dados?.items || []) if (item.kind === 'file' && item.type.startsWith('image/')) return item.getAsFile()
+    for (const f of dados?.files || []) if (f.type.startsWith('image/')) return f
+    return null
+  }
+  function colarFoto(e) {
+    const arq = imagemDe(e.clipboardData)
+    if (!arq || editando) return
+    e.preventDefault()
+    prepararFoto(arq)
+  }
+
+  function prepararFoto(arq) {
     if (!arq) return
     if (!arq.type.startsWith('image/')) { setErro('Escolha um arquivo de imagem.'); return }
     if (arq.size > 10 * 1024 * 1024) { setErro('A foto passa de 10 MB. Escolha uma menor.'); return }
@@ -349,6 +374,7 @@ export default function Celular() {
     }).select('*').single()
     if (error) { setErro(error.message); return null }
     setAberta((a) => ({ ...a, conversa: data }))
+    setUltimaAbertaId(data.id)
     return data
   }
 
@@ -380,6 +406,7 @@ export default function Celular() {
 
   async function enviar(e) {
     e?.preventDefault()
+    if (editando) return salvarEdicao()
     const t = texto.trim()
     if ((!t && !fotoPendente) || !aberta || enviando) return
     setEnviando(true); setErro('')
@@ -392,15 +419,65 @@ export default function Celular() {
     }
     const lado = mestre ? 'contato' : 'jogador'
     const { data: msg, error } = await supabase.from('mensagens')
-      .insert({ conversa_id: conversa.id, lado, texto: t || null, imagem_url }).select('*').single()
+      .insert({ conversa_id: conversa.id, lado, texto: t || null, imagem_url, responde_a: respondendo?.id || null }).select('*').single()
     setEnviando(false)
     if (error) { setErro('Não foi possível enviar: ' + error.message); return }
     setTexto('')
     avisarDigitando('')
     descartarFoto()
+    setRespondendo(null)
     setMensagens((lista) => (lista.some((x) => x.id === msg.id) ? lista : [...lista, msg]))
     await marcarVisto(conversa.id, config.modo)
     carregarConversas()
+  }
+
+  async function salvarEdicao() {
+    const m = editando
+    const t = texto.trim()
+    if (!m || enviando) return
+    if (!t && !m.imagem_url) { setErro('A mensagem não pode ficar vazia. Para tirar, use "Apagar".'); return }
+    if (t === (m.texto || '')) { cancelarEdicao(); return }
+    setEnviando(true); setErro('')
+    const editada_em = new Date().toISOString()
+    const { error } = await supabase.from('mensagens').update({ texto: t || null, editada_em }).eq('id', m.id)
+    setEnviando(false)
+    if (error) { setErro('Não foi possível editar: ' + error.message); return }
+    setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, texto: t || null, editada_em } : x)))
+    cancelarEdicao()
+    carregarConversas()
+  }
+
+  function comecarEdicao(m) {
+    setSelecionada(null); setRespondendo(null); descartarFoto()
+    setEditando(m); setTexto(m.texto || '')
+    setTimeout(() => campoTexto.current?.focus(), 0)
+  }
+  function cancelarEdicao() { setEditando(null); setTexto('') }
+
+  function comecarResposta(m) {
+    setSelecionada(null); if (editando) cancelarEdicao()
+    setRespondendo(m)
+    setTimeout(() => campoTexto.current?.focus(), 0)
+  }
+
+  // cada lado tem uma reação por mensagem; tocar na mesma tira
+  async function reagir(m, emoji) {
+    setSelecionada(null)
+    const lado = mestre ? 'contato' : 'jogador'
+    const novo = m.reacoes?.[lado] === emoji ? null : emoji
+    const reacoes = { ...(m.reacoes || {}) }
+    if (novo) reacoes[lado] = novo; else delete reacoes[lado]
+    setMensagens((lista) => lista.map((x) => (x.id === m.id ? { ...x, reacoes } : x)))
+    const { error } = await supabase.rpc('reagir_mensagem', { p_mensagem: m.id, p_lado: lado, p_emoji: novo })
+    if (error) setErro('Não foi possível reagir: ' + error.message)
+  }
+
+  function irParaMensagem(id) {
+    const el = listaMsgs.current?.querySelector(`[data-msg="${id}"]`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    setDestaque(id)
+    setTimeout(() => setDestaque((d) => (d === id ? null : d)), 1600)
   }
 
   // apaga para os dois lados; no lugar fica "Mensagem apagada"
@@ -481,6 +558,10 @@ export default function Celular() {
     const vistoOutro = mestre ? conversaAtual.visto_jogador_em : conversaAtual.visto_mestre_em
     return Boolean(vistoOutro) && vistoOutro >= m.created_at
   }
+  // o relógio do topo do celular segue a hora do jogo: da conversa aberta ou, fora dela, da última conversa aberta
+  const conversaRelogio = aberta
+    ? conversaAtual
+    : (conversas.find((c) => c.id === ultimaAbertaId) || conversas[0] || null)
   const fotosConversa = mensagens.filter((m) => m.imagem_url && !m.apagada).slice().reverse()
 
   const minhaMensagem = (m) => (mestre ? m.lado === 'contato' : m.lado === 'jogador')
@@ -507,7 +588,7 @@ export default function Celular() {
           <div className="celular">
             <div className="celular-tela">
               <div className="celular-status">
-                <Relogio ajusteSeg={aberta && conversaAtual?.relogio_modo === 'personalizado' ? conversaAtual.relogio_ajuste_seg || 0 : 0} />
+                <Relogio ajusteSeg={conversaRelogio?.relogio_modo === 'personalizado' ? conversaRelogio.relogio_ajuste_seg || 0 : 0} />
                 <span className="celular-entalhe" />
                 <span className="celular-icones">●●●● 5G ▮</span>
               </div>
@@ -682,9 +763,19 @@ export default function Celular() {
                         <div key={m.id} style={{ display: 'contents' }}>
                           {novoDia && <div className="chat-dia">{new Date(quando(m)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: new Date(quando(m)).getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined })}</div>}
                           <div
-                            className={`bolha ${minhaMensagem(m) ? 'minha' : 'dele'} ${m.apagada ? 'apagada' : ''} ${m.imagem_url ? 'com-foto' : ''} ${selecionada === m.id ? 'selecionada' : ''}`}
-                            onClick={() => { if (minhaMensagem(m) && !m.apagada) setSelecionada((x) => (x === m.id ? null : m.id)) }}
+                            data-msg={m.id}
+                            className={`bolha ${minhaMensagem(m) ? 'minha' : 'dele'} ${m.apagada ? 'apagada' : ''} ${m.imagem_url ? 'com-foto' : ''} ${selecionada === m.id ? 'selecionada' : ''} ${destaque === m.id ? 'destaque' : ''} ${Object.keys(m.reacoes || {}).length ? 'com-reacao' : ''}`}
+                            onClick={() => { if (!m.apagada) setSelecionada((x) => (x === m.id ? null : m.id)) }}
                           >
+                            {!m.apagada && m.responde_a && (() => {
+                              const o = mensagens.find((x) => x.id === m.responde_a)
+                              return (
+                                <button type="button" className="bolha-citacao" onClick={(e) => { e.stopPropagation(); if (o) irParaMensagem(o.id) }}>
+                                  <strong>{o ? (minhaMensagem(o) ? 'Você' : nomeChat(outro)) : 'Mensagem'}</strong>
+                                  <span>{!o ? 'Mensagem anterior' : o.apagada ? 'Mensagem apagada' : o.texto || '📷 Foto'}</span>
+                                </button>
+                              )
+                            })()}
                             {m.apagada ? (
                               <span className="texto-apagada">Mensagem apagada</span>
                             ) : (
@@ -697,6 +788,7 @@ export default function Celular() {
                               </>
                             )}
                             <small className="bolha-meta">
+                              {m.editada_em && !m.apagada && <span className="editada">editada</span>}
                               {new Date(quando(m)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                               {minhaMensagem(m) && !m.apagada && (
                                 lida(m)
@@ -705,10 +797,28 @@ export default function Celular() {
                               )}
                             </small>
                           </div>
+                          {!m.apagada && Object.keys(m.reacoes || {}).length > 0 && (
+                            <div className={`bolha-reacoes ${minhaMensagem(m) ? 'minha' : 'dele'}`}
+                              aria-label={`Reações: ${Object.values(m.reacoes).join(' ')}`}>
+                              {Object.entries(m.reacoes).map(([lado, emoji]) => (
+                                <span key={lado} title={lado === (mestre ? 'contato' : 'jogador') ? 'Sua reação' : `Reação de ${nomeChat(outro)}`}>{emoji}</span>
+                              ))}
+                            </div>
+                          )}
                           {selecionada === m.id && (
-                            <div className="bolha-acoes">
-                              <button onClick={() => apagarMensagem(m)}>Apagar mensagem</button>
-                              <button onClick={() => setSelecionada(null)}>Cancelar</button>
+                            <div className={`bolha-acoes ${minhaMensagem(m) ? 'minha' : 'dele'}`}>
+                              <div className="reagir-linha" role="group" aria-label="Reagir">
+                                {REACOES.map((emoji) => (
+                                  <button key={emoji} className={m.reacoes?.[mestre ? 'contato' : 'jogador'] === emoji ? 'escolhida' : ''}
+                                    onClick={() => reagir(m, emoji)} aria-label={`Reagir com ${emoji}`}>{emoji}</button>
+                                ))}
+                              </div>
+                              <div className="acoes-linha">
+                                <button onClick={() => comecarResposta(m)}>Responder</button>
+                                {minhaMensagem(m) && <button onClick={() => comecarEdicao(m)}>Editar</button>}
+                                {minhaMensagem(m) && <button className="perigo" onClick={() => apagarMensagem(m)}>Apagar</button>}
+                                <button onClick={() => setSelecionada(null)}>Cancelar</button>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -728,17 +838,33 @@ export default function Celular() {
                       {!enviando && <button onClick={descartarFoto} aria-label="Tirar a foto">✕</button>}
                     </div>
                   )}
-                  <form className="chat-envio" onSubmit={enviar}>
-                    <button type="button" className="chat-anexo" onClick={() => inputFoto.current?.click()} disabled={enviando} aria-label="Mandar foto" title="Mandar foto">
+                  {(respondendo || editando) && (
+                    <div className={`chat-contexto ${editando ? 'editando' : ''}`}>
+                      <span>
+                        <strong>{editando ? 'Editando mensagem' : (minhaMensagem(respondendo) ? 'Respondendo à sua mensagem' : `Respondendo a ${nomeChat(outro)}`)}</strong>
+                        <small>{(editando || respondendo).texto || '📷 Foto'}</small>
+                      </span>
+                      <button type="button" onClick={() => (editando ? cancelarEdicao() : setRespondendo(null))} aria-label="Cancelar">✕</button>
+                    </div>
+                  )}
+                  <form className="chat-envio" onSubmit={enviar}
+                    onDragOver={(e) => { if (!editando) e.preventDefault() }}
+                    onDrop={(e) => { const f = imagemDe(e.dataTransfer); if (f && !editando) { e.preventDefault(); prepararFoto(f) } }}>
+                    <button type="button" className="chat-anexo" onClick={() => inputFoto.current?.click()} disabled={enviando || Boolean(editando)} aria-label="Mandar foto" title="Mandar foto">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <rect x="3" y="5" width="18" height="15" rx="3" /><circle cx="12" cy="12.5" r="3.5" /><path d="M8 5l1.5-2h5L16 5" />
                       </svg>
                     </button>
                     <input ref={inputFoto} type="file" accept="image/*" hidden onChange={escolherFoto} />
-                    <textarea rows={1} value={texto} placeholder={fotoPendente ? 'Legenda (opcional)' : 'Mensagem'} aria-label="Mensagem"
-                      onChange={(e) => { setTexto(e.target.value); avisarDigitando(e.target.value) }}
-                      onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }} />
-                    <button disabled={(!texto.trim() && !fotoPendente) || enviando} aria-label="Enviar">➤</button>
+                    <textarea ref={campoTexto} rows={1} value={texto} placeholder={editando ? 'Editar mensagem' : fotoPendente ? 'Legenda (opcional)' : 'Mensagem'} aria-label="Mensagem"
+                      onChange={(e) => { setTexto(e.target.value); if (!editando) avisarDigitando(e.target.value) }}
+                      onPaste={colarFoto}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() }
+                        if (e.key === 'Escape') { if (editando) cancelarEdicao(); else setRespondendo(null) }
+                      }} />
+                    <button disabled={(editando ? (!texto.trim() && !editando.imagem_url) : (!texto.trim() && !fotoPendente)) || enviando}
+                      aria-label={editando ? 'Salvar edição' : 'Enviar'}>{editando ? '✓' : '➤'}</button>
                   </form>
 
                   {relogioAberto && mestre && (
