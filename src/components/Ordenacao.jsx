@@ -8,6 +8,9 @@ export const ORDENS = {
   tags: 'Mesmas tags',
   tipo: 'Criaturas e entidades',
   regiao: 'Mesma região',
+  personagens: 'Mesmos personagens',
+  onde: 'Onde se passa',
+  quando: 'Quando se passa',
 }
 
 export function useOrdem(chave, padrao = 'alfabetica') {

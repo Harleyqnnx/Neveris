@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Mosaico from '../components/Mosaico'
+import { SeletorOrdem, organizar, useOrdem } from '../components/Ordenacao'
 import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { Carregando, Vazio } from '../components/Comuns'
@@ -12,10 +13,11 @@ export default function Cronicas() {
   const { admin } = useAuth()
   const [filtro, setFiltro] = useState('todas')
   const { dados, carregando } = useConsulta((sb) =>
-    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, quando, onde, publico, created_at, cronica_personagens(personagens(nome, tipo, tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(nome))))')
+    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, quando, onde, publico, created_at, cronica_personagens(personagens(id, nome, tipo, tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(nome))))')
       .order('created_at', { ascending: false }), [admin])
 
   const [busca, setBusca] = useState('')
+  const [ordem, setOrdem] = useOrdem('neveris-ordem-cronicas', 'recentes')
   const termo = semAcento(busca.trim())
 
   // busca pelo nome da história, pelos personagens dela e pelas tags do Bestiário desses personagens
@@ -37,6 +39,18 @@ export default function Cronicas() {
     })
     .filter(Boolean)
 
+  const ORDENS_CRONICAS = ['recentes', 'alfabetica', 'personagens', 'onde', 'quando']
+  const ordemValida = ORDENS_CRONICAS.includes(ordem) ? ordem : 'recentes'
+  const grupos = organizar(lista, ordemValida, {
+    campoNome: 'titulo',
+    grupos: {
+      personagens: (c) => (c.cronica_personagens || []).map((x) => x.personagens).filter(Boolean).map((p) => ({ id: p.id, nome: p.nome })),
+      onde: (c) => (c.onde ? [{ id: semAcento(c.onde.trim()), nome: c.onde.trim() }] : []),
+      quando: (c) => (c.quando ? [{ id: semAcento(c.quando.trim()), nome: c.quando.trim() }] : []),
+    }[ordemValida],
+    semGrupo: { personagens: 'Sem personagens', onde: 'Sem lugar definido', quando: 'Sem tempo definido' }[ordemValida],
+  })
+
   return (
     <div className="container">
       <header className="pagina-topo">
@@ -52,6 +66,7 @@ export default function Cronicas() {
             <input type="search" placeholder="Buscar por história, personagem ou tag do Bestiário…" value={busca}
               onChange={(e) => setBusca(e.target.value)} aria-label="Buscar crônicas" />
           </div>
+          <SeletorOrdem valor={ordemValida} onMudar={setOrdem} opcoes={ORDENS_CRONICAS} />
         </div>
       )}
       {(dados?.length || 0) > 0 && (
@@ -67,9 +82,12 @@ export default function Cronicas() {
       <div style={{ paddingBottom: 90 }}>
         {carregando ? <Carregando /> :
           lista.length === 0 ? <Vazio titulo={termo ? "Nenhuma crônica encontrada para essa busca." : "Nenhuma crônica por aqui ainda."} /> : (
+            grupos.map((g) => (
+            <section key={g.id} className={`grupo-lista ${g.sem ? 'sem' : ''}`}>
+            {g.titulo && <h2>{g.titulo} <small>{g.itens.length}</small></h2>}
             <Mosaico className="lista-cronicas">
-              {lista.map((c) => (
-                <Link key={c.id} to={`/cronicas/${c.slug}`} className="cronica-cartao">
+              {g.itens.map((c) => (
+                <Link key={`${g.id}-${c.id}`} to={`/cronicas/${c.slug}`} className="cronica-cartao">
                   <div className="cronica-capa">
                     {admin && !c.publico && <span className="selo privado">Privado</span>}
                     {c.capa_url && <img src={c.capa_original || c.capa_url} alt="" loading="lazy" />}
@@ -84,6 +102,8 @@ export default function Cronicas() {
                 </Link>
               ))}
             </Mosaico>
+            </section>
+            ))
           )}
       </div>
     </div>
