@@ -98,14 +98,28 @@ function carregar(src) {
 }
 
 // Na hora de salvar: gera e envia o recorte, se a imagem ou o ajuste mudaram
+// aspecto = 'livre' (capas das crônicas): por padrão a imagem fica inteira, no formato dela ("Automático").
+// Escolhendo outro formato, dá para posicionar e aproximar à vontade.
+export const FORMATOS = { auto: 'Automático', original: 'Da imagem', '16:9': '16:9', '4:3': '4:3', '1:1': 'Quadrado', '3:4': 'Retrato' }
+export function aspectoDe(aspecto, ajuste, iw, ih) {
+  if (aspecto !== 'livre') return aspecto
+  const f = ajuste?.formato || 'auto'
+  if (!f.includes(':')) return iw && ih ? iw / ih : 16 / 9
+  const [a, b] = f.split(':').map(Number)
+  return a / b
+}
+
 export async function prepararImagem(valor, { pasta, aspecto, ajustavel = true, larguraMax = 1400 }) {
   if (!valor?.url) return { url: null, original: null, ajuste: null }
   if (valor.url.startsWith('blob:')) throw new Error('a imagem ainda está sendo enviada. Espere um instante e salve de novo.')
   if (!ajustavel || !valor.alterado) return { url: valor.url, original: valor.original || null, ajuste: valor.ajuste || null }
   const original = valor.original || valor.url
+  // automático: guarda a imagem inteira, sem recorte
+  if (aspecto === 'livre' && (valor.ajuste?.formato || 'auto') === 'auto') return { url: original, original, ajuste: { ...CENTRO, formato: 'auto' } }
   const img = await carregar(valor.previa || original)
   const ajuste = valor.ajuste || CENTRO
   const iw = img.naturalWidth, ih = img.naturalHeight
+  aspecto = aspectoDe(aspecto, ajuste, iw, ih)
   const { sx, sy, cw, ch } = recorte(iw, ih, aspecto, ajuste)
   const escala = Math.min(1, larguraMax / cw, larguraMax / aspecto / ch)
   const canvas = document.createElement('canvas')
@@ -136,7 +150,7 @@ export async function prepararImagem(valor, { pasta, aspecto, ajustavel = true, 
   return { url, original, ajuste }
 }
 
-export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, pasta, ajustavel = true, colarNaPagina = false, ajuda, limiteMB = 25 }) {
+export default function CampoImagem({ rotulo, valor, onMudar, aspecto: aspectoBase = 3 / 4, pasta, ajustavel: ajustavelBase = true, colarNaPagina = false, ajuda, limiteMB = 25 }) {
   const quadro = useRef(null)
   const entrada = useRef(null)
   const arraste = useRef(null)
@@ -151,6 +165,14 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
 
   const src = valor?.previa || valor?.original || valor?.url
   const ajuste = valor?.ajuste || CENTRO
+  const livre = aspectoBase === 'livre'
+  const formato = ajuste.formato || 'auto'
+  const ajustavel = ajustavelBase && !(livre && formato === 'auto')
+  const aspecto = aspectoDe(aspectoBase, ajuste, natural?.w, natural?.h)
+  function escolherFormato(f) {
+    const atual = valorRef.current
+    onMudar({ ...atual, ajuste: { ...CENTRO, fundo: atual.ajuste?.fundo || 'auto', formato: f }, alterado: true })
+  }
 
   useEffect(() => {
     const el = quadro.current
@@ -199,7 +221,8 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
   function mudarAjuste(fn) {
     if (!natural || !ajustavel) return
     const atual = valorRef.current
-    const novo = limitar(fn(atual.ajuste || CENTRO), natural.w, natural.h, aspecto)
+    const prox = fn(atual.ajuste || CENTRO)
+    const novo = limitar(prox, natural.w, natural.h, aspectoDe(aspectoBase, prox, natural.w, natural.h))
     onMudar({ ...atual, ajuste: novo, alterado: true })
   }
 
@@ -210,7 +233,9 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
     setNatural(n)
     setBorda(corDaBorda(el))
     const atual = valorRef.current
-    if (ajustavel && atual?.nova) {
+    if (livre && atual?.nova) {
+      onMudar({ ...atual, nova: false, ajuste: { ...CENTRO, formato: 'auto' } })
+    } else if (ajustavel && atual?.nova) {
       // se preencher o quadro cortaria mais de 15% da imagem, ela entra inteira
       const zMin = zoomInteira(n.w, n.h, aspecto)
       onMudar({ ...atual, nova: false, ajuste: { ...CENTRO, zoom: 1 - zMin > 0.15 ? zMin : 1, fundo: 'auto' } })
@@ -269,7 +294,7 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
         role="button"
         aria-label={src ? `${rotulo}: arraste para ajustar` : `${rotulo}: clique, arraste ou cole uma imagem`}
         className={`quadro-imagem ${src ? 'com-imagem' : ''} ${ajustavel && src ? 'ajustavel' : ''} ${soltando ? 'soltando' : ''}`}
-        style={{ aspectRatio: !ajustavel && natural ? natural.w / natural.h : aspecto, maxHeight: !ajustavel ? '70vh' : undefined, background: temSobra && (ajuste.fundo || 'auto') !== 'desfocado' ? (corDoFundo(ajuste.fundo || 'auto', borda) === 'transparent' ? undefined : corDoFundo(ajuste.fundo || 'auto', borda)) : undefined }}
+        style={{ aspectRatio: !ajustavel && natural ? natural.w / natural.h : aspecto, maxHeight: !ajustavel ? '70vh' : undefined, ...(livre && ajustavel ? { width: `min(100%, calc(60vh * ${aspecto}))`, marginInline: 'auto' } : {}), background: temSobra && (ajuste.fundo || 'auto') !== 'desfocado' ? (corDoFundo(ajuste.fundo || 'auto', borda) === 'transparent' ? undefined : corDoFundo(ajuste.fundo || 'auto', borda)) : undefined }}
         onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
         onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !src) { e.preventDefault(); entrada.current?.click() } }}
         onPaste={(e) => { const f = imagemDoEvento(e.clipboardData); if (f) { e.preventDefault(); e.stopPropagation(); receber(f) } }}
@@ -294,6 +319,14 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
 
       {src && (
         <div className="quadro-controles">
+          {livre && ajustavelBase && (
+            <div className="quadro-fundos" role="group" aria-label="Formato da capa">
+              <span>Formato</span>
+              {Object.entries(FORMATOS).map(([k, nome]) => (
+                <button key={k} type="button" className={formato === k ? 'ativo' : ''} aria-pressed={formato === k} onClick={() => escolherFormato(k)}>{nome}</button>
+              ))}
+            </div>
+          )}
           {ajustavel && (
             <>
               <label className="quadro-zoom">
@@ -303,10 +336,10 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
               </label>
               {zoomMin < 0.999 && (
                 <button type="button" className={`botao pequeno secundario ${Math.abs(ajuste.zoom - zoomMin) < 0.005 ? 'ativo' : ''}`}
-                  onClick={() => mudarAjuste((a) => ({ ...CENTRO, zoom: zoomMin, fundo: a.fundo || 'auto' }))}>Imagem inteira</button>
+                  onClick={() => mudarAjuste((a) => ({ ...CENTRO, zoom: zoomMin, fundo: a.fundo || 'auto', formato: a.formato }))}>Imagem inteira</button>
               )}
               <button type="button" className={`botao pequeno secundario ${Math.abs(ajuste.zoom - 1) < 0.005 && ajuste.x === 0.5 && ajuste.y === 0.5 ? 'ativo' : ''}`}
-                onClick={() => mudarAjuste((a) => ({ ...CENTRO, fundo: a.fundo || 'auto' }))}>Preencher</button>
+                onClick={() => mudarAjuste((a) => ({ ...CENTRO, fundo: a.fundo || 'auto', formato: a.formato }))}>Preencher</button>
             </>
           )}
           {temSobra && (
@@ -326,6 +359,7 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
         </div>
       )}
       {src && ajustavel && <small>Arraste a imagem para ajustar o enquadramento. Assim ela vai aparecer no site.</small>}
+      {src && livre && !ajustavel && <small>Automático: a imagem aparece inteira, no formato dela. Escolha outro formato para posicionar e aproximar.</small>}
       {ajuda && <small>{ajuda}</small>}
       {erro && <small className="quadro-erro">{erro}</small>}
     </div>

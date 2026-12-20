@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { Estrela } from '../components/Icones'
 import { Carregando, Vazio } from '../components/Comuns'
-import { CATEGORIAS, formatarData, useConsulta } from '../lib/dados'
+import { CATEGORIAS, formatarData, useConsulta, capaVisivel } from '../lib/dados'
 import { useAuth } from '../lib/auth'
 
 export default function Leitura() {
@@ -37,7 +37,7 @@ export default function Leitura() {
           {c.resumo && <p className="epiteto" style={{ marginBottom: 0 }}>{c.resumo}</p>}
           <Estrela tamanho={18} style={{ color: 'var(--brilho)', margin: '24px auto 0' }} />
         </header>
-        {(c.capa_original || c.capa_url) && <div className="leitura-capa"><img src={c.capa_original || c.capa_url} alt="" /></div>}
+        {c.capa_url && <div className="leitura-capa"><img src={capaVisivel(c)} alt="" /></div>}
         <div className="texto-longo"><ReactMarkdown>{c.conteudo || ''}</ReactMarkdown></div>
 
         {personagens.length > 0 && (

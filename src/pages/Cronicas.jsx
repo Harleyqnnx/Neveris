@@ -4,7 +4,7 @@ import { SeletorOrdem, organizar, useOrdem } from '../components/Ordenacao'
 import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { Carregando, Vazio } from '../components/Comuns'
-import { CATEGORIAS, formatarData, useConsulta } from '../lib/dados'
+import { CATEGORIAS, formatarData, useConsulta, capaVisivel } from '../lib/dados'
 import { useAuth } from '../lib/auth'
 
 const semAcento = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -13,7 +13,7 @@ export default function Cronicas() {
   const { admin } = useAuth()
   const [filtro, setFiltro] = useState('todas')
   const { dados, carregando } = useConsulta((sb) =>
-    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, quando, onde, publico, created_at, cronica_personagens(personagens(id, nome, tipo, tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(nome))))')
+    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, capa_ajuste, quando, onde, publico, created_at, cronica_personagens(personagens(id, nome, tipo, tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(nome))))')
       .order('created_at', { ascending: false }), [admin])
 
   const [busca, setBusca] = useState('')
@@ -90,7 +90,7 @@ export default function Cronicas() {
                 <Link key={`${g.id}-${c.id}`} to={`/cronicas/${c.slug}`} className="cronica-cartao">
                   <div className="cronica-capa">
                     {admin && !c.publico && <span className="selo privado">Privado</span>}
-                    {c.capa_url && <img src={c.capa_original || c.capa_url} alt="" loading="lazy" />}
+                    {c.capa_url && <img src={capaVisivel(c)} alt="" loading="lazy" />}
                   </div>
                   <div className="cronica-corpo">
                     <div className="meta"><span>{CATEGORIAS[c.categoria]}</span><span>{formatarData(c.created_at)}</span></div>

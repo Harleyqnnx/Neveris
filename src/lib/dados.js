@@ -42,3 +42,9 @@ export function formatarData(iso) {
   if (!iso) return ''
   return new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
 }
+
+// Capa de crônica a mostrar: o recorte, se foi posicionada à mão; senão a imagem original inteira
+export function capaVisivel(c) {
+  const manual = c?.capa_ajuste?.formato && c.capa_ajuste.formato !== 'auto'
+  return manual ? c.capa_url : (c?.capa_original || c?.capa_url)
+}
