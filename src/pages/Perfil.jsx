@@ -26,6 +26,7 @@ export default function Perfil() {
     ['Origem', p.origem],
     ['Tempo médio de vida', p.tempo_vida],
     ['Se alimenta de', p.alimentacao],
+    ['Surgidos pelo', p.surgidos_pelo],
   ] : [
     ['Tipo', p.tipo === 'escolhido' ? null : TIPOS[p.tipo]],
     ['Jogador', p.jogador],

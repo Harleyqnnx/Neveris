@@ -9,7 +9,7 @@ import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = {
   nome: '', slug: '', tipo: 'escolhido', epiteto: '', resumo: '', historia: '',
-  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '', tempo_vida: '', alimentacao: '',
+  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '', tempo_vida: '', alimentacao: '', surgidos_pelo: '',
   imagem_url: '', imagens: [], publico: true, ordem: 0,
 }
 
@@ -290,6 +290,7 @@ export default function EditarPersonagem() {
                 <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="Onde vive, de onde vem…" value={p.origem} onChange={mudar('origem')} /></div>
                 <div className="campo"><label htmlFor="tempo_vida">Tempo médio de vida</label><input id="tempo_vida" placeholder="Ex.: 300 anos" value={p.tempo_vida} onChange={mudar('tempo_vida')} /></div>
                 <div className="campo"><label htmlFor="alimentacao">Se alimenta de</label><input id="alimentacao" placeholder="Ex.: sangue, sonhos, frutas silvestres" value={p.alimentacao} onChange={mudar('alimentacao')} /></div>
+                <div className="campo"><label htmlFor="surgidos_pelo">Surgidos pelo</label><input id="surgidos_pelo" placeholder="Ex.: desejo de Vesperos" value={p.surgidos_pelo} onChange={mudar('surgidos_pelo')} /></div>
               </div>
             ) : (
               <div className="linha-campos">
