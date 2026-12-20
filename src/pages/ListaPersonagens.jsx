@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import Mosaico from '../components/Mosaico'
 import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { CartaoPersonagem, Carregando, Vazio } from '../components/Comuns'
@@ -107,9 +108,15 @@ export default function ListaPersonagens({ tipo }) {
             grupos.map((g) => (
               <section key={g.id} className={`grupo-lista ${g.sem ? 'sem' : ''}`}>
                 {g.titulo && <h2>{g.titulo} <small>{g.itens.length}</small></h2>}
-                <div className="grade">
-                  {g.itens.map((p) => <CartaoPersonagem key={`${g.id}-${p.id}`} p={p} mostrarPrivado={admin} />)}
-                </div>
+                {tipo === 'bestiario' ? (
+                  <Mosaico larguraMin={230}>
+                    {g.itens.map((p) => <CartaoPersonagem key={`${g.id}-${p.id}`} p={p} mostrarPrivado={admin} livre />)}
+                  </Mosaico>
+                ) : (
+                  <div className="grade">
+                    {g.itens.map((p) => <CartaoPersonagem key={`${g.id}-${p.id}`} p={p} mostrarPrivado={admin} />)}
+                  </div>
+                )}
               </section>
             ))
           )}

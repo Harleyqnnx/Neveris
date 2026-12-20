@@ -285,6 +285,10 @@ p { margin: 0 0 1em; }
   background: linear-gradient(transparent, color-mix(in srgb, var(--midnight) 70%, transparent));
 }
 .cartao-corpo { padding: 16px 18px 20px; }
+/* Bestiário em mosaico: a imagem define a altura do cartão */
+.mosaico-item > .cartao.livre { display: block; }
+.cartao.livre .cartao-imagem:has(img) { aspect-ratio: auto; }
+.cartao.livre .cartao-imagem img { display: block; height: auto; }
 .cartao-corpo h3 { margin: 0 0 2px; font-size: 1.3rem; }
 .cartao-corpo p { margin: 0; font-size: .88rem; color: var(--texto-suave); }
 .selo {
