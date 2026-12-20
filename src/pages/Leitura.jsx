@@ -28,6 +28,12 @@ export default function Leitura() {
             <span>{CATEGORIAS[c.categoria]}</span><span>{formatarData(c.created_at)}</span>
           </div>
           <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3rem)' }}>{c.titulo}</h1>
+          {(c.quando || c.onde) && (
+            <div className="cenario">
+              {c.quando && <span><small>Quando</small>{c.quando}</span>}
+              {c.onde && <span><small>Onde</small>{c.onde}</span>}
+            </div>
+          )}
           {c.resumo && <p className="epiteto" style={{ marginBottom: 0 }}>{c.resumo}</p>}
           <Estrela tamanho={18} style={{ color: 'var(--brilho)', margin: '24px auto 0' }} />
         </header>

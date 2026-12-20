@@ -1341,3 +1341,9 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .zona-artes { border-radius: 14px; padding: 8px; margin: -8px -8px 10px; border: 1px dashed transparent; outline: none; transition: border-color .15s, background .15s; }
 .zona-artes:hover { border-color: var(--borda); }
 .zona-artes.soltando { border-color: var(--brilho); border-style: solid; background: color-mix(in srgb, var(--brilho) 8%, transparent); }
+
+/* crônicas: quando e onde se passa */
+.cenario { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 28px; margin: 4px 0 14px; }
+.cenario span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--fonte-serif); font-size: 1.15rem; color: var(--texto-forte); }
+.cenario small { font-family: var(--fonte-texto); font-size: .68rem; letter-spacing: .2em; text-transform: uppercase; color: var(--brilho); font-weight: 600; }
+.cronica-corpo .cenario-curto { color: var(--brilho); font-size: .85rem; margin: 0 0 8px; }

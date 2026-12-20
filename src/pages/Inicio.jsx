@@ -18,7 +18,7 @@ export default function Inicio() {
     sb.from('personagens').select('*').eq('tipo', 'escolhido').eq('publico', true)
       .order('ordem').order('created_at').limit(4))
   const cronicas = useConsulta((sb) =>
-    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, created_at')
+    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, quando, onde, created_at')
       .eq('publico', true).order('created_at', { ascending: false }).limit(3))
 
   return (
@@ -111,6 +111,7 @@ export default function Inicio() {
                   <div className="cronica-corpo">
                     <div className="meta"><span>{CATEGORIAS[c.categoria]}</span><span>{formatarData(c.created_at)}</span></div>
                     <h3>{c.titulo}</h3>
+                    {(c.quando || c.onde) && <p className="cenario-curto">{[c.quando, c.onde].filter(Boolean).join(' · ')}</p>}
                     {c.resumo && <p>{c.resumo}</p>}
                   </div>
                 </Link>

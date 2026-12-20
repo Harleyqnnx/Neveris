@@ -8,7 +8,7 @@ import JanelaEscolha from '../../components/JanelaEscolha'
 import CampoImagem, { prepararImagem } from '../../components/CampoImagem'
 import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
-const VAZIO = { titulo: '', slug: '', categoria: 'historia', resumo: '', conteudo: '', capa_url: '', publico: true }
+const VAZIO = { titulo: '', slug: '', categoria: 'historia', resumo: '', quando: '', onde: '', conteudo: '', capa_url: '', publico: true }
 
 export default function EditarCronica() {
   const { id } = useParams()
@@ -18,6 +18,7 @@ export default function EditarCronica() {
   const [ligados, setLigados] = useState([])
   const [capa, setCapa] = useState({ url: '', original: null, ajuste: null, alterado: false })
   const [todos, setTodos] = useState([])
+  const [lugares, setLugares] = useState([]) // sugestões para "Onde": mapas, regiões e lugares já usados
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [enviando, setEnviando] = useState(false)
@@ -31,6 +32,8 @@ export default function EditarCronica() {
   useEffect(() => {
     const pedidos = [supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').order('nome')]
     if (!novo) pedidos.push(supabase.from('cronicas').select('*, cronica_personagens(personagem_id)').eq('id', id).single())
+    Promise.all([supabase.from('mapas').select('titulo, regiao'), supabase.from('cronicas').select('onde')]).then(([m, cr]) =>
+      setLugares([...new Set([...(m.data || []).flatMap((x) => [x.titulo, x.regiao]), ...(cr.data || []).map((x) => x.onde)].filter(Boolean))].sort((a, b) => a.localeCompare(b))))
     Promise.all(pedidos).then(([pers, cron]) => {
       setTodos(pers.data || [])
       if (cron?.data) {
@@ -78,7 +81,7 @@ export default function EditarCronica() {
     const dados = {
       capa_original: img.original, capa_ajuste: img.ajuste,
       titulo: c.titulo, slug: (!novo && c.slug) ? c.slug : await slugLivre('cronicas', c.titulo, novo ? null : id), categoria: c.categoria,
-      resumo: c.resumo || null, conteudo: c.conteudo || null, capa_url: img.url, publico: c.publico,
+      resumo: c.resumo || null, quando: c.quando.trim() || null, onde: c.onde.trim() || null, conteudo: c.conteudo || null, capa_url: img.url, publico: c.publico,
     }
     const { data, error } = novo
       ? await supabase.from('cronicas').insert(dados).select('id').single()
@@ -150,6 +153,17 @@ export default function EditarCronica() {
             <div className="campo">
               <label htmlFor="resumo">Resumo</label>
               <input id="resumo" placeholder="Uma linha que aparece na lista" value={c.resumo} onChange={mudar('resumo')} />
+            </div>
+            <div className="linha-campos">
+              <div className="campo">
+                <label htmlFor="quando">Quando se passa</label>
+                <input id="quando" placeholder="Ex.: Outono de 1892, três anos antes da queda" value={c.quando} onChange={mudar('quando')} />
+              </div>
+              <div className="campo">
+                <label htmlFor="onde">Onde se passa</label>
+                <input id="onde" list="lugares-cronica" placeholder="Ex.: Palácio de Vesperos" value={c.onde} onChange={mudar('onde')} />
+                <datalist id="lugares-cronica">{lugares.map((l) => <option key={l} value={l} />)}</datalist>
+              </div>
             </div>
             <div className="campo">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

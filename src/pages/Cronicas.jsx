@@ -10,7 +10,7 @@ export default function Cronicas() {
   const { admin } = useAuth()
   const [filtro, setFiltro] = useState('todas')
   const { dados, carregando } = useConsulta((sb) =>
-    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, publico, created_at')
+    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, quando, onde, publico, created_at')
       .order('created_at', { ascending: false }), [admin])
 
   const lista = (dados || []).filter((c) => filtro === 'todas' || c.categoria === filtro)
@@ -47,6 +47,7 @@ export default function Cronicas() {
                   <div className="cronica-corpo">
                     <div className="meta"><span>{CATEGORIAS[c.categoria]}</span><span>{formatarData(c.created_at)}</span></div>
                     <h3>{c.titulo}</h3>
+                    {(c.quando || c.onde) && <p className="cenario-curto">{[c.quando, c.onde].filter(Boolean).join(' · ')}</p>}
                     {c.resumo && <p>{c.resumo}</p>}
                   </div>
                 </Link>
