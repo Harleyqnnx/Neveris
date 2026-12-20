@@ -1330,3 +1330,8 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
   background: var(--superficie); color: var(--texto-forte); font: inherit; font-size: .76rem; cursor: pointer; }
 .quadro-fundos button.ativo { border-color: var(--brilho); color: var(--brilho); }
 .quadro-fundos i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); }
+
+/* artes extras: área que aceita colar e soltar */
+.zona-artes { border-radius: 14px; padding: 8px; margin: -8px -8px 10px; border: 1px dashed transparent; outline: none; transition: border-color .15s, background .15s; }
+.zona-artes:hover { border-color: var(--borda); }
+.zona-artes.soltando { border-color: var(--brilho); border-style: solid; background: color-mix(in srgb, var(--brilho) 8%, transparent); }

@@ -72,15 +72,38 @@ export default function EditarPersonagem() {
     })
   }
 
-  async function enviarGaleria(e) {
-    const arqs = [...(e.target.files || [])]; if (!arqs.length) return
+  async function adicionarArtes(arqs) {
+    arqs = arqs.filter((a) => a?.type?.startsWith('image/')); if (!arqs.length) return
     setEnviando(true); setMsg(null)
     try {
       const urls = await Promise.all(arqs.map((a) => enviarImagem(a, 'galeria')))
       setP((a) => ({ ...a, imagens: [...(a.imagens || []), ...urls] }))
     } catch (err) { setMsg({ erro: true, texto: 'Não foi possível enviar: ' + err.message }) }
-    setEnviando(false); e.target.value = ''
+    setEnviando(false)
   }
+
+  async function enviarGaleria(e) {
+    await adicionarArtes([...(e.target.files || [])])
+    e.target.value = ''
+  }
+
+  // Ctrl+V com o mouse sobre as artes extras (ou com elas selecionadas) vai para lá, não para o retrato
+  const zonaArtes = useRef(null)
+  const sobreArtes = useRef(false)
+  const [soltandoArtes, setSoltandoArtes] = useState(false)
+  useEffect(() => {
+    const colar = (e) => {
+      const zona = zonaArtes.current
+      if (!zona || !(sobreArtes.current || zona.contains(document.activeElement))) return
+      const arqs = []
+      for (const item of e.clipboardData?.items || []) if (item.kind === 'file' && item.type.startsWith('image/')) arqs.push(item.getAsFile())
+      if (!arqs.length) return
+      e.preventDefault(); e.stopImmediatePropagation()
+      adicionarArtes(arqs)
+    }
+    document.addEventListener('paste', colar, true)
+    return () => document.removeEventListener('paste', colar, true)
+  })
 
   async function salvar(e) {
     e.preventDefault()
@@ -182,9 +205,17 @@ export default function EditarPersonagem() {
           <div>
             <CampoImagem rotulo="Retrato" valor={retrato} onMudar={setRetrato} aspecto={3 / 4} pasta="personagens" colarNaPagina />
 
-            <div className="campo">
+            <div
+              className={'campo zona-artes' + (soltandoArtes ? ' soltando' : '')}
+              ref={zonaArtes} tabIndex={-1}
+              onMouseEnter={() => { sobreArtes.current = true }}
+              onMouseLeave={() => { sobreArtes.current = false }}
+              onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setSoltandoArtes(true) }}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSoltandoArtes(false) }}
+              onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setSoltandoArtes(false); adicionarArtes([...(e.dataTransfer?.files || [])]) }}
+            >
               <label>Artes extras</label>
-              <small>Outras artes, referências, versões.</small>
+              <small>Outras artes, referências, versões. Com o mouse aqui, cole com Ctrl+V ou arraste as imagens.</small>
               <button type="button" className="botao pequeno secundario" onClick={() => inputGaleria.current.click()} disabled={enviando}>
                 {enviando ? 'Enviando…' : '+ Adicionar imagens'}
               </button>
