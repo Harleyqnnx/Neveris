@@ -349,15 +349,19 @@ p { margin: 0 0 1em; }
 .texto-longo a { color: var(--destaque); }
 
 /* ============ Crônicas ============ */
-.lista-cronicas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 22px; }
+/* crônicas em mosaico: cada cartão do tamanho da sua capa, encaixados sem buracos */
+.mosaico { display: flex; align-items: flex-start; }
+.mosaico-coluna { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.mosaico-coluna > div > .cronica-cartao { display: block; }
 .cronica-cartao {
   text-decoration: none; display: flex; flex-direction: column; border-radius: var(--raio);
   background: var(--superficie); border: 1px solid var(--borda); overflow: hidden;
   transition: transform .3s, box-shadow .3s;
 }
 .cronica-cartao:hover { transform: translateY(-4px); box-shadow: var(--sombra); }
-.cronica-capa { aspect-ratio: 16 / 9; background: linear-gradient(135deg, var(--blood), var(--opal)); position: relative; }
-.cronica-capa img { width: 100%; height: 100%; object-fit: cover; }
+.cronica-capa:not(:has(img)) { aspect-ratio: 16 / 9; }
+.cronica-capa { background: linear-gradient(135deg, var(--blood), var(--opal)); position: relative; }
+.cronica-capa img { display: block; width: 100%; height: auto; }
 .cronica-corpo { padding: 22px 24px 26px; }
 .cronica-corpo h3 { margin-bottom: 6px; }
 .cronica-corpo p { color: var(--texto-suave); margin: 0; font-size: .95rem; }

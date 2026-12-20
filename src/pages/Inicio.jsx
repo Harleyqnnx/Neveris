@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import Mosaico from '../components/Mosaico'
 import { Coroa, Estrela, Mapa, Moldura, Pena } from '../components/Icones'
 import { CartaoPersonagem } from '../components/Comuns'
 import { CATEGORIAS, formatarData, useConsulta } from '../lib/dados'
@@ -17,7 +18,7 @@ export default function Inicio() {
     sb.from('personagens').select('*').eq('tipo', 'escolhido').eq('publico', true)
       .order('ordem').order('created_at').limit(4))
   const cronicas = useConsulta((sb) =>
-    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, created_at')
+    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, created_at')
       .eq('publico', true).order('created_at', { ascending: false }).limit(3))
 
   return (
@@ -103,10 +104,10 @@ export default function Inicio() {
               </div>
               <Link to="/cronicas" className="botao secundario pequeno">Todas as crônicas</Link>
             </div>
-            <div className="lista-cronicas">
+            <Mosaico className="lista-cronicas">
               {cronicas.dados.map((c) => (
                 <Link key={c.id} to={`/cronicas/${c.slug}`} className="cronica-cartao">
-                  <div className="cronica-capa">{c.capa_url && <img src={c.capa_url} alt="" loading="lazy" />}</div>
+                  <div className="cronica-capa">{c.capa_url && <img src={c.capa_original || c.capa_url} alt="" loading="lazy" />}</div>
                   <div className="cronica-corpo">
                     <div className="meta"><span>{CATEGORIAS[c.categoria]}</span><span>{formatarData(c.created_at)}</span></div>
                     <h3>{c.titulo}</h3>
@@ -114,7 +115,7 @@ export default function Inicio() {
                   </div>
                 </Link>
               ))}
-            </div>
+            </Mosaico>
           </div>
         </section>
       )}

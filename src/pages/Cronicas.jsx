@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Mosaico from '../components/Mosaico'
 import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { Carregando, Vazio } from '../components/Comuns'
@@ -9,7 +10,7 @@ export default function Cronicas() {
   const { admin } = useAuth()
   const [filtro, setFiltro] = useState('todas')
   const { dados, carregando } = useConsulta((sb) =>
-    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, publico, created_at')
+    sb.from('cronicas').select('id, titulo, slug, categoria, resumo, capa_url, capa_original, publico, created_at')
       .order('created_at', { ascending: false }), [admin])
 
   const lista = (dados || []).filter((c) => filtro === 'todas' || c.categoria === filtro)
@@ -36,12 +37,12 @@ export default function Cronicas() {
       <div style={{ paddingBottom: 90 }}>
         {carregando ? <Carregando /> :
           lista.length === 0 ? <Vazio titulo="Nenhuma crônica por aqui ainda." /> : (
-            <div className="lista-cronicas">
+            <Mosaico className="lista-cronicas">
               {lista.map((c) => (
                 <Link key={c.id} to={`/cronicas/${c.slug}`} className="cronica-cartao">
                   <div className="cronica-capa">
                     {admin && !c.publico && <span className="selo privado">Privado</span>}
-                    {c.capa_url && <img src={c.capa_url} alt="" loading="lazy" />}
+                    {c.capa_url && <img src={c.capa_original || c.capa_url} alt="" loading="lazy" />}
                   </div>
                   <div className="cronica-corpo">
                     <div className="meta"><span>{CATEGORIAS[c.categoria]}</span><span>{formatarData(c.created_at)}</span></div>
@@ -50,7 +51,7 @@ export default function Cronicas() {
                   </div>
                 </Link>
               ))}
-            </div>
+            </Mosaico>
           )}
       </div>
     </div>
