@@ -25,14 +25,61 @@ function imagemDoEvento(dados) {
   return null
 }
 
-// tamanho do recorte (em px da original) para a proporção do quadro e o zoom
+// tamanho do recorte (em px da original) para a proporção do quadro e o zoom.
+// Zoom 1 = a imagem preenche o quadro; abaixo de 1, ela vai afastando até caber inteira,
+// e o espaço que sobra é preenchido pelo fundo escolhido.
 function recorte(iw, ih, aspecto, ajuste) {
   let cw, ch
   if (iw / ih > aspecto) { ch = ih; cw = ih * aspecto } else { cw = iw; ch = iw / aspecto }
   cw /= ajuste.zoom; ch /= ajuste.zoom
-  const cx = Math.min(Math.max(ajuste.x * iw, cw / 2), iw - cw / 2)
-  const cy = Math.min(Math.max(ajuste.y * ih, ch / 2), ih - ch / 2)
+  const cx = cw >= iw ? iw / 2 : Math.min(Math.max(ajuste.x * iw, cw / 2), iw - cw / 2)
+  const cy = ch >= ih ? ih / 2 : Math.min(Math.max(ajuste.y * ih, ch / 2), ih - ch / 2)
   return { sx: cx - cw / 2, sy: cy - ch / 2, cw, ch, cx, cy }
+}
+
+// zoom em que a imagem inteira cabe no quadro
+export function zoomInteira(iw, ih, aspecto) {
+  const r = iw / ih
+  return Math.min(1, aspecto / r, r / aspecto)
+}
+
+export const FUNDOS = { auto: 'Cor da borda', desfocado: 'Desfocado', escuro: 'Escuro', claro: 'Claro' }
+const COR_FUNDO = { escuro: '#120E18', claro: '#F6ECDD' }
+
+// cor média da borda da imagem (para o fundo combinar com ela); 'transparent' se a borda for transparente
+function corDaBorda(img) {
+  try {
+    const n = 48
+    const c = document.createElement('canvas')
+    c.width = n; c.height = n
+    const g = c.getContext('2d', { willReadFrequently: true })
+    g.drawImage(img, 0, 0, n, n)
+    const d = g.getImageData(0, 0, n, n).data
+    // mediana de cada canal: traços e sombras perto da borda não puxam a cor
+    const rs = [], gs = [], bs = []
+    let vazios = 0, total = 0
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        if (x > 1 && x < n - 2 && y > 1 && y < n - 2) continue
+        const i = (y * n + x) * 4
+        total++
+        if (d[i + 3] < 40) { vazios++; continue }
+        rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2])
+      }
+    }
+    if (vazios > total / 2 || !rs.length) return 'transparent'
+    const med = (v) => { v.sort((x, y) => x - y); return v[v.length >> 1] }
+    const h = (v) => med(v).toString(16).padStart(2, '0')
+    return `#${h(rs)}${h(gs)}${h(bs)}`
+  } catch {
+    return COR_FUNDO.escuro
+  }
+}
+
+function corDoFundo(fundo, borda) {
+  if (fundo === 'escuro' || fundo === 'claro') return COR_FUNDO[fundo]
+  if (fundo === 'desfocado') return COR_FUNDO.escuro
+  return borda || COR_FUNDO.escuro
 }
 
 function limitar(ajuste, iw, ih, aspecto) {
@@ -57,20 +104,36 @@ export async function prepararImagem(valor, { pasta, aspecto, ajustavel = true, 
   if (!ajustavel || !valor.alterado) return { url: valor.url, original: valor.original || null, ajuste: valor.ajuste || null }
   const original = valor.original || valor.url
   const img = await carregar(valor.previa || original)
-  const { sx, sy, cw, ch } = recorte(img.naturalWidth, img.naturalHeight, aspecto, valor.ajuste || CENTRO)
-  const escala = Math.min(1, larguraMax / cw)
+  const ajuste = valor.ajuste || CENTRO
+  const iw = img.naturalWidth, ih = img.naturalHeight
+  const { sx, sy, cw, ch } = recorte(iw, ih, aspecto, ajuste)
+  const escala = Math.min(1, larguraMax / cw, larguraMax / aspecto / ch)
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(cw * escala)
   canvas.height = Math.round(ch * escala)
   const g = canvas.getContext('2d')
   g.imageSmoothingQuality = 'high'
-  g.drawImage(img, sx, sy, cw, ch, 0, 0, canvas.width, canvas.height)
-  const png = /\.png($|\?)/i.test(original) || valor.tipo === 'image/png'
+  const k = canvas.width / cw
+  // se a imagem não preenche o quadro todo, pinta o fundo primeiro
+  const sobra = cw > iw + 0.5 || ch > ih + 0.5
+  const fundo = ajuste.fundo || 'auto'
+  const cor = sobra ? corDoFundo(fundo, corDaBorda(img)) : null
+  if (sobra && fundo === 'desfocado') {
+    const kc = Math.max(canvas.width / iw, canvas.height / ih) * 1.1
+    g.filter = `blur(${Math.round(canvas.width / 18)}px) brightness(.75)`
+    g.drawImage(img, (canvas.width - iw * kc) / 2, (canvas.height - ih * kc) / 2, iw * kc, ih * kc)
+    g.filter = 'none'
+  } else if (sobra && cor !== 'transparent') {
+    g.fillStyle = cor
+    g.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  g.drawImage(img, -sx * k, -sy * k, iw * k, ih * k)
+  const png = /\.png($|\?)/i.test(original) || valor.tipo === 'image/png' || cor === 'transparent'
   const tipo = png ? 'image/png' : 'image/jpeg'
   const blob = await new Promise((ok) => canvas.toBlob(ok, tipo, 0.92))
   const arquivo = new File([blob], png ? 'recorte.png' : 'recorte.jpg', { type: tipo })
   const url = await enviarImagem(arquivo, pasta)
-  return { url, original, ajuste: valor.ajuste || CENTRO }
+  return { url, original, ajuste }
 }
 
 export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, pasta, ajustavel = true, colarNaPagina = false, ajuda, limiteMB = 25 }) {
@@ -79,6 +142,7 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
   const arraste = useRef(null)
   const [tamQuadro, setTamQuadro] = useState({ w: 0, h: 0 })
   const [natural, setNatural] = useState(null)
+  const [borda, setBorda] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
   const [soltando, setSoltando] = useState(false)
@@ -105,7 +169,7 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
     if (arquivo.size > limiteMB * 1024 * 1024) { setErro(`A imagem passa de ${limiteMB} MB. Exporte numa resolução menor ou em JPG/WebP.`); return }
     setErro(''); setEnviando(true)
     const previa = URL.createObjectURL(arquivo)
-    onMudar({ url: previa, original: null, previa, ajuste: CENTRO, alterado: true, tipo: arquivo.type })
+    onMudar({ url: previa, original: null, previa, ajuste: CENTRO, alterado: true, tipo: arquivo.type, nova: true })
     try {
       const original = await enviarImagem(arquivo, pasta)
       const atual = valorRef.current
@@ -138,6 +202,23 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
     const novo = limitar(fn(atual.ajuste || CENTRO), natural.w, natural.h, aspecto)
     onMudar({ ...atual, ajuste: novo, alterado: true })
   }
+
+  // imagem carregada: mede, pega a cor da borda e, se for nova, escolhe o enquadramento inicial
+  function aoCarregar(e) {
+    const el = e.currentTarget
+    const n = { w: el.naturalWidth, h: el.naturalHeight }
+    setNatural(n)
+    setBorda(corDaBorda(el))
+    const atual = valorRef.current
+    if (ajustavel && atual?.nova) {
+      // se preencher o quadro cortaria mais de 15% da imagem, ela entra inteira
+      const zMin = zoomInteira(n.w, n.h, aspecto)
+      onMudar({ ...atual, nova: false, ajuste: { ...CENTRO, zoom: 1 - zMin > 0.15 ? zMin : 1, fundo: 'auto' } })
+    }
+  }
+
+  const zoomMin = natural && ajustavel ? zoomInteira(natural.w, natural.h, aspecto) : 1
+  const temSobra = ajustavel && natural && ajuste.zoom < 0.999
 
   // posição e tamanho da imagem dentro do quadro
   let estilo = {}
@@ -173,7 +254,7 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
     const roda = (e) => {
       if (!src || !ajustavel || !natural) return
       e.preventDefault()
-      mudarAjuste((a) => ({ ...a, zoom: Math.min(ZOOM_MAX, Math.max(1, a.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))) }))
+      mudarAjuste((a) => ({ ...a, zoom: Math.min(ZOOM_MAX, Math.max(zoomMin, a.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))) }))
     }
     el.addEventListener('wheel', roda, { passive: false })
     return () => el.removeEventListener('wheel', roda)
@@ -188,7 +269,7 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
         role="button"
         aria-label={src ? `${rotulo}: arraste para ajustar` : `${rotulo}: clique, arraste ou cole uma imagem`}
         className={`quadro-imagem ${src ? 'com-imagem' : ''} ${ajustavel && src ? 'ajustavel' : ''} ${soltando ? 'soltando' : ''}`}
-        style={{ aspectRatio: aspecto }}
+        style={{ aspectRatio: aspecto, background: temSobra && (ajuste.fundo || 'auto') !== 'desfocado' ? (corDoFundo(ajuste.fundo || 'auto', borda) === 'transparent' ? undefined : corDoFundo(ajuste.fundo || 'auto', borda)) : undefined }}
         onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
         onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !src) { e.preventDefault(); entrada.current?.click() } }}
         onPaste={(e) => { const f = imagemDoEvento(e.clipboardData); if (f) { e.preventDefault(); e.stopPropagation(); receber(f) } }}
@@ -196,9 +277,10 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
         onDragLeave={() => setSoltando(false)}
         onDrop={(e) => { e.preventDefault(); setSoltando(false); receber(imagemDoEvento(e.dataTransfer)) }}
       >
+        {src && temSobra && ajuste.fundo === 'desfocado' && <img className="quadro-fundo" src={src} alt="" draggable="false" />}
         {src ? (
           <img src={src} alt="" draggable="false" style={estilo}
-            onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+            onLoad={aoCarregar} />
         ) : (
           <span className="quadro-vazio">
             <Estrela tamanho={28} />
@@ -216,11 +298,28 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
             <>
               <label className="quadro-zoom">
                 <span>Zoom</span>
-                <input type="range" min="1" max={ZOOM_MAX} step="0.01" value={ajuste.zoom}
+                <input type="range" min={zoomMin} max={ZOOM_MAX} step="0.01" value={ajuste.zoom}
                   onChange={(e) => mudarAjuste((a) => ({ ...a, zoom: Number(e.target.value) }))} aria-label="Zoom da imagem" />
               </label>
-              <button type="button" className="botao pequeno secundario" onClick={() => mudarAjuste(() => CENTRO)}>Centralizar</button>
+              {zoomMin < 0.999 && (
+                <button type="button" className={`botao pequeno secundario ${Math.abs(ajuste.zoom - zoomMin) < 0.005 ? 'ativo' : ''}`}
+                  onClick={() => mudarAjuste((a) => ({ ...CENTRO, zoom: zoomMin, fundo: a.fundo || 'auto' }))}>Imagem inteira</button>
+              )}
+              <button type="button" className={`botao pequeno secundario ${Math.abs(ajuste.zoom - 1) < 0.005 && ajuste.x === 0.5 && ajuste.y === 0.5 ? 'ativo' : ''}`}
+                onClick={() => mudarAjuste((a) => ({ ...CENTRO, fundo: a.fundo || 'auto' }))}>Preencher</button>
             </>
+          )}
+          {temSobra && (
+            <div className="quadro-fundos" role="group" aria-label="Fundo do espaço que sobra">
+              <span>Fundo</span>
+              {Object.entries(FUNDOS).map(([k, nome]) => (
+                <button key={k} type="button" className={(ajuste.fundo || 'auto') === k ? 'ativo' : ''} aria-pressed={(ajuste.fundo || 'auto') === k}
+                  onClick={() => mudarAjuste((a) => ({ ...a, fundo: k }))}>
+                  <i style={{ background: k === 'desfocado' ? 'linear-gradient(135deg,#7A6D7F,#E07A2E)' : corDoFundo(k, borda) === 'transparent' ? 'repeating-conic-gradient(#999 0 25%, #fff 0 50%) 0 0/8px 8px' : corDoFundo(k, borda) }} />
+                  {nome}
+                </button>
+              ))}
+            </div>
           )}
           <button type="button" className="botao pequeno secundario" onClick={() => entrada.current?.click()}>Trocar</button>
           <button type="button" className="botao pequeno secundario" onClick={() => onMudar({ url: '', original: null, ajuste: null, alterado: true })}>Remover</button>
