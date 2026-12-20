@@ -249,12 +249,16 @@ export default function EditarPersonagem() {
                 vazio="Nenhuma crônica escrita ainda."
               />
               <JanelaEscolha
-                rotulo="Vínculos" titulo="Vincular a Escolhidos e personagens" ajuda="Com quem tem ligação."
-                busca="Pesquisar Escolhido ou personagem" botaoVazio="+ Vincular personagens" botaoCheio="Mudar vínculos"
-                opcoes={opcoesPessoa.map((o) => ({ id: o.id, nome: o.nome, imagem: o.imagem_url, resumo: o.resumo || o.epiteto, etiqueta: TIPOS[o.tipo] }))}
+                rotulo="Vínculos"
+                titulo={ehFicha ? 'Vincular a Escolhidos e personagens' : 'Vincular a criaturas e entidades'}
+                ajuda={ehFicha ? 'Com quem tem ligação.' : 'Outras criaturas e entidades ligadas a esta.'}
+                busca={ehFicha ? 'Pesquisar Escolhido ou personagem' : 'Pesquisar criatura ou entidade'}
+                botaoVazio={ehFicha ? '+ Vincular personagens' : '+ Vincular criaturas'} botaoCheio="Mudar vínculos"
+                opcoes={(ehFicha ? opcoesPessoa : opcoesTag.filter((o) => o.id !== id))
+                  .map((o) => ({ id: o.id, nome: o.nome, imagem: o.imagem_url, resumo: o.resumo || o.epiteto, etiqueta: TIPOS[o.tipo] }))}
                 marcadas={vinculos.map((v) => v.outro)}
                 onMudar={(ids) => setVinculos((atual) => ids.map((outro) => atual.find((v) => v.outro === outro) || { outro, relacao: '' }))}
-                vazio="Nenhum outro Escolhido ou personagem ainda."
+                vazio={ehFicha ? 'Nenhum outro Escolhido ou personagem ainda.' : 'Nenhuma outra criatura ou entidade ainda.'}
                 escolhidasEm={(escolhidas, tirar) => escolhidas.length > 0 && (
                   <ul className="vinculos-escolhidos">
                     {escolhidas.map((o) => {

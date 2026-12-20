@@ -9,6 +9,8 @@ const CAMPOS = 'id, nome, slug, imagem_url, tipo'
 export default function Vinculos({ personagem, admin }) {
   const [vinculos, setVinculos] = useState([])
   const [todos, setTodos] = useState([])
+  // fichas do Bestiário se ligam a criaturas e entidades; Escolhidos e personagens, entre si
+  const doBestiario = ['criatura', 'entidade'].includes(personagem.tipo)
   const [abrirForm, setAbrirForm] = useState(false)
   const [alvo, setAlvo] = useState('')
   const [relacao, setRelacao] = useState('')
@@ -57,7 +59,7 @@ export default function Vinculos({ personagem, admin }) {
     <section className="vinculos">
       <div className="vinculos-cabeca">
         <h3 style={{ margin: 0 }}>Vínculos</h3>
-        {admin && !abrirForm && <button className="botao pequeno secundario" onClick={() => setAbrirForm(true)}>+ Vincular personagem</button>}
+        {admin && !abrirForm && <button className="botao pequeno secundario" onClick={() => setAbrirForm(true)}>{doBestiario ? '+ Vincular criatura' : '+ Vincular personagem'}</button>}
       </div>
 
       {admin && abrirForm && (
@@ -66,15 +68,25 @@ export default function Vinculos({ personagem, admin }) {
             <label htmlFor="alvo">Personagem</label>
             <select id="alvo" required value={alvo} onChange={(e) => setAlvo(e.target.value)}>
               <option value="">Escolha…</option>
-              <optgroup label="Escolhidos">
-                {todos.filter((t) => t.tipo === 'escolhido' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-              </optgroup>
-              <optgroup label="Personagens">
-                {todos.filter((t) => t.tipo === 'personagem' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-              </optgroup>
-              <optgroup label="Bestiário">
-                {todos.filter((t) => ['criatura', 'entidade'].includes(t.tipo) && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-              </optgroup>
+              {doBestiario ? (
+                <>
+                  <optgroup label="Criaturas">
+                    {todos.filter((t) => t.tipo === 'criatura' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                  </optgroup>
+                  <optgroup label="Entidades">
+                    {todos.filter((t) => t.tipo === 'entidade' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                  </optgroup>
+                </>
+              ) : (
+                <>
+                  <optgroup label="Escolhidos">
+                    {todos.filter((t) => t.tipo === 'escolhido' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                  </optgroup>
+                  <optgroup label="Personagens">
+                    {todos.filter((t) => t.tipo === 'personagem' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                  </optgroup>
+                </>
+              )}
             </select>
           </div>
           <div className="campo">
