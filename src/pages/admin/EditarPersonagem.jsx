@@ -9,7 +9,7 @@ import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = {
   nome: '', slug: '', tipo: 'escolhido', epiteto: '', resumo: '', historia: '',
-  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '', tempo_vida: '', alimentacao: '', surgidos_pelo: '',
+  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '', tempo_vida: '', alimentacao: '', surgidos_pelo: '', conceito: '', funcao: '', criado_por: '',
   imagem_url: '', imagens: [], publico: true, ordem: 0,
 }
 
@@ -291,6 +291,13 @@ export default function EditarPersonagem() {
                 <div className="campo"><label htmlFor="tempo_vida">Tempo médio de vida</label><input id="tempo_vida" placeholder="Ex.: 300 anos" value={p.tempo_vida} onChange={mudar('tempo_vida')} /></div>
                 <div className="campo"><label htmlFor="alimentacao">Se alimenta de</label><input id="alimentacao" placeholder="Ex.: sangue, sonhos, frutas silvestres" value={p.alimentacao} onChange={mudar('alimentacao')} /></div>
                 <div className="campo"><label htmlFor="surgidos_pelo">Surgidos pelo</label><input id="surgidos_pelo" placeholder="Ex.: desejo de Vesperos" value={p.surgidos_pelo} onChange={mudar('surgidos_pelo')} /></div>
+              </div>
+            ) : p.tipo === 'entidade' ? (
+              <div className="linha-campos">
+                <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="De onde vem…" value={p.origem} onChange={mudar('origem')} /></div>
+                <div className="campo"><label htmlFor="conceito">Conceito</label><input id="conceito" placeholder="Ex.: a luz que guia os perdidos" value={p.conceito} onChange={mudar('conceito')} /></div>
+                <div className="campo"><label htmlFor="funcao">Função</label><input id="funcao" placeholder="Ex.: rege o universo de Neveris" value={p.funcao} onChange={mudar('funcao')} /></div>
+                <div className="campo"><label htmlFor="criado_por">Criado por</label><input id="criado_por" placeholder="Ex.: o desejo dos idealizadores" value={p.criado_por} onChange={mudar('criado_por')} /></div>
               </div>
             ) : (
               <div className="linha-campos">

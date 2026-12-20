@@ -27,6 +27,12 @@ export default function Perfil() {
     ['Tempo médio de vida', p.tempo_vida],
     ['Se alimenta de', p.alimentacao],
     ['Surgidos pelo', p.surgidos_pelo],
+  ] : p.tipo === 'entidade' ? [
+    ['Tipo', TIPOS[p.tipo]],
+    ['Origem', p.origem],
+    ['Conceito', p.conceito],
+    ['Função', p.funcao],
+    ['Criado por', p.criado_por],
   ] : [
     ['Tipo', p.tipo === 'escolhido' ? null : TIPOS[p.tipo]],
     ['Jogador', p.jogador],
