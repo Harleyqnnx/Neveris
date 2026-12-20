@@ -31,7 +31,7 @@ export default function Leitura() {
           {c.resumo && <p className="epiteto" style={{ marginBottom: 0 }}>{c.resumo}</p>}
           <Estrela tamanho={18} style={{ color: 'var(--brilho)', margin: '24px auto 0' }} />
         </header>
-        {c.capa_url && <div className="leitura-capa"><img src={c.capa_url} alt="" /></div>}
+        {(c.capa_original || c.capa_url) && <div className="leitura-capa"><img src={c.capa_original || c.capa_url} alt="" /></div>}
         <div className="texto-longo"><ReactMarkdown>{c.conteudo || ''}</ReactMarkdown></div>
 
         {personagens.length > 0 && (

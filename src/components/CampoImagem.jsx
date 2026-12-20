@@ -269,7 +269,7 @@ export default function CampoImagem({ rotulo, valor, onMudar, aspecto = 3 / 4, p
         role="button"
         aria-label={src ? `${rotulo}: arraste para ajustar` : `${rotulo}: clique, arraste ou cole uma imagem`}
         className={`quadro-imagem ${src ? 'com-imagem' : ''} ${ajustavel && src ? 'ajustavel' : ''} ${soltando ? 'soltando' : ''}`}
-        style={{ aspectRatio: aspecto, background: temSobra && (ajuste.fundo || 'auto') !== 'desfocado' ? (corDoFundo(ajuste.fundo || 'auto', borda) === 'transparent' ? undefined : corDoFundo(ajuste.fundo || 'auto', borda)) : undefined }}
+        style={{ aspectRatio: !ajustavel && natural ? natural.w / natural.h : aspecto, maxHeight: !ajustavel ? '70vh' : undefined, background: temSobra && (ajuste.fundo || 'auto') !== 'desfocado' ? (corDoFundo(ajuste.fundo || 'auto', borda) === 'transparent' ? undefined : corDoFundo(ajuste.fundo || 'auto', borda)) : undefined }}
         onPointerDown={baixo} onPointerMove={mover} onPointerUp={cima} onPointerCancel={cima}
         onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !src) { e.preventDefault(); entrada.current?.click() } }}
         onPaste={(e) => { const f = imagemDoEvento(e.clipboardData); if (f) { e.preventDefault(); e.stopPropagation(); receber(f) } }}

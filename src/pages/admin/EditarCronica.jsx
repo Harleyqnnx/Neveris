@@ -37,7 +37,8 @@ export default function EditarCronica() {
         const { cronica_personagens, ...resto } = cron.data
         setC({ ...VAZIO, ...Object.fromEntries(Object.entries(resto).map(([k, v]) => [k, v ?? ''])) })
         setLigados(cronica_personagens.map((l) => l.personagem_id))
-        setCapa({ url: resto.capa_url || '', original: resto.capa_original, ajuste: resto.capa_ajuste, alterado: false })
+        // a capa é mostrada inteira: usa a imagem original (as antigas tinham recorte 16:9)
+        setCapa({ url: resto.capa_original || resto.capa_url || '', original: resto.capa_original, ajuste: null, alterado: false })
       }
       setCarregando(false)
     })
@@ -69,7 +70,7 @@ export default function EditarCronica() {
     setSalvando(true); setMsg(null)
     let img
     try {
-      img = await prepararImagem(capa, { pasta: 'cronicas', aspecto: 16 / 9, larguraMax: 1800 })
+      img = await prepararImagem(capa, { pasta: 'cronicas', aspecto: 16 / 9, ajustavel: false })
     } catch (err) {
       setSalvando(false)
       return setMsg({ erro: true, texto: 'Não foi possível preparar a capa: ' + err.message })
@@ -120,7 +121,8 @@ export default function EditarCronica() {
       <form className="cartao-form" onSubmit={salvar}>
         <div className="form-grade">
           <div>
-            <CampoImagem rotulo="Capa (opcional)" valor={capa} onMudar={setCapa} aspecto={16 / 9} pasta="cronicas" colarNaPagina />
+            <CampoImagem rotulo="Capa (opcional)" valor={capa} onMudar={setCapa} aspecto={16 / 9} pasta="cronicas" ajustavel={false} colarNaPagina
+              ajuda="A capa aparece inteira na crônica, do tamanho da imagem." />
             <div className="campo">
               <label htmlFor="categoria">Categoria</label>
               <select id="categoria" value={c.categoria} onChange={mudar('categoria')}>
