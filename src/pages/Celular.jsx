@@ -440,6 +440,8 @@ export default function Celular() {
     setRespondendo(null)
     setMensagens((lista) => (lista.some((x) => x.id === msg.id) ? lista : [...lista, msg]))
     await marcarVisto(conversa.id, ladoVisto(meuLado))
+    // entre personagens do mestre, quem recebe "já viu": sem aviso de não lida
+    if (entreMeusPersonagens(conversa)) await marcarVisto(conversa.id, ladoVisto(meuLado === 'contato' ? 'jogador' : 'contato'))
     carregarConversas()
   }
 
@@ -545,6 +547,9 @@ export default function Celular() {
     : []
   const listaConversas = mestre ? conversasMestre : conversasJogador
 
+  // conversa entre dois personagens do mestre (nenhum Escolhido)
+  const entreMeusPersonagens = (c) => fichasMestre.some((p) => p.id === c.contato_id) && fichasMestre.some((p) => p.id === c.remetente_personagem_id)
+
   // botão "+": jogador escolhe um personagem do mestre; o mestre escolhe um Escolhido ou outro personagem dele
   const opcoesNova = mestre ? fichasJogador : fichasMestre
   const outrosPersonagens = mestre ? fichasMestre.filter((p) => p.id !== eu?.id) : []
@@ -572,11 +577,9 @@ export default function Celular() {
   // não lidas por personagem (para o mestre ver quem tem mensagem esperando)
   const naoLidasPorPersonagem = {}
   for (const c of conversas) {
+    // conversa entre personagens do próprio mestre não gera aviso
+    if (entreMeusPersonagens(c)) continue
     naoLidasPorPersonagem[c.contato_id] = (naoLidasPorPersonagem[c.contato_id] || 0) + (naoLidas[c.id]?.mestre || 0)
-    // conversa entre personagens do mestre: quem escreveu primeiro também pode ter mensagens esperando
-    if (fichasMestre.some((p) => p.id === c.remetente_personagem_id)) {
-      naoLidasPorPersonagem[c.remetente_personagem_id] = (naoLidasPorPersonagem[c.remetente_personagem_id] || 0) + (naoLidas[c.id]?.jogador || 0)
-    }
   }
 
   const naoLidasOutros = Object.entries(naoLidasPorPersonagem).reduce((s, [id, n]) => s + (id !== eu?.id ? n : 0), 0)
@@ -651,7 +654,7 @@ export default function Celular() {
                     {listaConversas.map(({ c, outro: o }) => {
                       const ult = c.mensagens?.[0]
                       const meuLadoAqui = ladoDe(config.modo, eu.id, c.contato_id)
-                      const n = naoLidas[c.id]?.[ladoVisto(meuLadoAqui)]
+                      const n = entreMeusPersonagens(c) ? 0 : naoLidas[c.id]?.[ladoVisto(meuLadoAqui)]
                       const entrePersonagens = mestre && o.tipo !== 'escolhido'
                       return (
                         <button key={c.id} className="app-item" onClick={() => abrirConversa(c, o)}>
