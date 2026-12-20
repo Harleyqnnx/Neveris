@@ -350,9 +350,9 @@ p { margin: 0 0 1em; }
 
 /* ============ Crônicas ============ */
 /* crônicas em mosaico: cada cartão do tamanho da sua capa, encaixados sem buracos */
-.mosaico { display: flex; align-items: flex-start; }
-.mosaico-coluna { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
-.mosaico-coluna > div > .cronica-cartao { display: block; }
+.mosaico { position: relative; }
+.mosaico-item { position: absolute; top: 0; left: 0; transition: transform .25s ease; }
+.mosaico-item > .cronica-cartao { display: block; }
 .cronica-cartao {
   text-decoration: none; display: flex; flex-direction: column; border-radius: var(--raio);
   background: var(--superficie); border: 1px solid var(--borda); overflow: hidden;
