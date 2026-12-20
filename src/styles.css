@@ -1317,3 +1317,5 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .chat-contexto.editando strong { color: var(--magia); }
 .chat-contexto small { font-size: .8rem; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-contexto button { border: 0; background: none; color: var(--texto-suave); font-size: 1rem; cursor: pointer; padding: 4px; }
+.trilha-pl-tipo { margin-left: auto; flex-shrink: 0; font-size: .64rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-suave);
+  padding: 2px 7px; border-radius: 999px; border: 1px solid var(--borda); }

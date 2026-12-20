@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase } from './supabase'
 import { useAuth } from './auth'
-import { ESTADO_YT, carregarApiYouTube } from './youtube'
+import { ESTADO_YT, carregarApiYouTube, ehMusicaAvulsa, idDaMusica } from './youtube'
 
 // Trilha sonora sincronizada: o mestre controla uma playlist do YouTube Music,
 // e todos ouvem a mesma faixa, no mesmo ponto. O player fica no topo do app,
@@ -19,7 +19,7 @@ function lerVolume() {
 
 // títulos das faixas, buscados uma vez por vídeo
 const cacheTitulos = new Map()
-async function buscarTitulo(id) {
+export async function buscarTitulo(id) {
   if (cacheTitulos.has(id)) return cacheTitulos.get(id)
   const url = `https://www.youtube.com/watch?v=${id}`
   const fontes = [
@@ -56,6 +56,7 @@ export function IconeTrilha({ nome, tamanho = 20 }) {
       {nome === 'repetir1' && <text x="12" y="14.6" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="currentColor" stroke="none" fontFamily="system-ui">1</text>}
     </svg>
   )
+  if (nome === 'nota') return <svg {...p}><path d="M9 17.5V6.2a1 1 0 0 1 .76-.97l9-2.25A1 1 0 0 1 20 4v10.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><circle cx="6.5" cy="17.5" r="2.6" /><circle cx="17.5" cy="14.5" r="2.6" /></svg>
   if (nome === 'fechar') return <svg {...t}><path d="M6 6l12 12M18 6 6 18" /></svg>
   if (nome === 'abrir') return <svg {...t}><path d="M14 4h6v6M20 4l-8 8M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></svg>
   return null
@@ -140,12 +141,15 @@ export function TrilhaProvider({ children }) {
     const indiceAtual = p.getPlaylistIndex?.()
     if (listaCarregada.current !== est.list_id) {
       listaCarregada.current = est.list_id
-      p.loadPlaylist({ list: est.list_id, listType: 'playlist', index: est.indice, startSeconds: alvo })
+      if (ehMusicaAvulsa(est.list_id)) p.loadPlaylist([idDaMusica(est.list_id)], 0, alvo) // música avulsa: uma faixa só
+      else p.loadPlaylist({ list: est.list_id, listType: 'playlist', index: est.indice, startSeconds: alvo })
       clearTimeout(vigiaCarga.current)
       vigiaCarga.current = setTimeout(() => {
         if (listaCarregada.current !== est.list_id) return
         if (!(p.getPlaylist?.()?.length > 0)) {
-          setErro(`A playlist "${est.playlist_nome || 'escolhida'}" não carregou. Ela pode estar como privada, ou as músicas dela podem não ter permissão para tocar fora do YouTube Music. Confira se a playlist está Pública ou Não listada.`)
+          setErro(ehMusicaAvulsa(est.list_id)
+            ? `A música "${est.playlist_nome || 'escolhida'}" não carregou. Ela pode ser privada ou não ter permissão para tocar fora do YouTube Music.`
+            : `A playlist "${est.playlist_nome || 'escolhida'}" não carregou. Ela pode estar como privada, ou as músicas dela podem não ter permissão para tocar fora do YouTube Music. Confira se a playlist está Pública ou Não listada.`)
         }
       }, 12000)
       if (!est.tocando) setTimeout(() => { if (!estadoRef.current?.tocando) p.pauseVideo() }, 1200)

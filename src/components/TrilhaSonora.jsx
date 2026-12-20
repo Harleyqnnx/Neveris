@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { extrairPlaylist } from '../lib/youtube'
-import { IconeTrilha as Icone, useTrilha } from '../lib/trilha'
+import { ehMusicaAvulsa, extrairLink, idDaMusica } from '../lib/youtube'
+import { IconeTrilha as Icone, buscarTitulo, useTrilha } from '../lib/trilha'
 
 const semAcento = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -49,10 +49,18 @@ export default function TrilhaSonora() {
 
   async function salvarPlaylist(e) {
     e.preventDefault()
-    let list_id
-    try { list_id = extrairPlaylist(nova.link) } catch (err) { t.setErro(err.message); return }
+    let link
+    try { link = extrairLink(nova.link) } catch (err) { t.setErro(err.message); return }
+    if (playlists.some((pl) => pl.list_id === link.listId)) { t.setErro(link.tipo === 'musica' ? 'Essa música já está salva.' : 'Essa playlist já está salva.'); return }
     setSalvando(true); t.setErro('')
-    const { error } = await supabase.from('trilha_playlists').insert({ nome: nova.nome.trim(), list_id, ordem: playlists.length })
+    // sem nome: a música avulsa usa o título dela no YouTube
+    let nome = nova.nome.trim()
+    if (!nome && link.tipo === 'playlist') { setSalvando(false); t.setErro('Dê um nome para a playlist (ex.: Taverna, Combate).'); return }
+    if (!nome) {
+      const info = link.tipo === 'musica' ? await buscarTitulo(idDaMusica(link.listId)) : null
+      nome = (info?.titulo || (link.tipo === 'musica' ? 'Música' : 'Playlist')).slice(0, 60)
+    }
+    const { error } = await supabase.from('trilha_playlists').insert({ nome, list_id: link.listId, ordem: playlists.length })
     setSalvando(false)
     if (error) { t.setErro('Não foi possível salvar: ' + error.message); return }
     setNova({ nome: '', link: '' })
@@ -157,18 +165,19 @@ export default function TrilhaSonora() {
           </label>
         )}
 
-        <span className="rotulo-mini">Playlists</span>
+        <span className="rotulo-mini">Playlists e músicas</span>
         {playlists.length === 0 && (
-          <p className="suave trilha-vazia">{admin ? 'Nenhuma playlist salva ainda. Adicione a primeira abaixo.' : 'Nenhuma playlist salva.'}</p>
+          <p className="suave trilha-vazia">{admin ? 'Nada salvo ainda. Adicione uma playlist ou uma música abaixo.' : 'Nenhuma playlist salva.'}</p>
         )}
-        {playlists.length > 0 && playlistsFiltradas.length === 0 && <p className="suave trilha-vazia">Nenhuma playlist com esse nome.</p>}
+        {playlists.length > 0 && playlistsFiltradas.length === 0 && <p className="suave trilha-vazia">Nada com esse nome.</p>}
         <ul>
           {playlistsFiltradas.map((pl) => {
             const atual = estado?.list_id === pl.list_id
             const conteudo = (
               <>
-                <span className="trilha-pl-icone">{atual && estado.tocando ? <span className="ondas"><i /><i /><i /></span> : <Icone nome="tocar" />}</span>
+                <span className="trilha-pl-icone">{atual && estado.tocando ? <span className="ondas"><i /><i /><i /></span> : <Icone nome={ehMusicaAvulsa(pl.list_id) ? 'nota' : 'tocar'} />}</span>
                 <span className="trilha-pl-nome">{pl.nome}</span>
+                {ehMusicaAvulsa(pl.list_id) && <span className="trilha-pl-tipo">Música</span>}
               </>
             )
             return (
@@ -182,19 +191,19 @@ export default function TrilhaSonora() {
           })}
         </ul>
         {admin && !mostrarNova && (
-          <button className="trilha-mais" onClick={() => setMostrarNova(true)}>+ Adicionar playlist</button>
+          <button className="trilha-mais" onClick={() => setMostrarNova(true)}>+ Adicionar playlist ou música</button>
         )}
         {admin && mostrarNova && (
           <form className="trilha-nova" onSubmit={salvarPlaylist}>
-            <input required maxLength={60} placeholder="Nome (ex.: Taverna, Combate)" value={nova.nome}
-              onChange={(e) => setNova((n) => ({ ...n, nome: e.target.value }))} aria-label="Nome da playlist" />
-            <input required placeholder="Link da playlist no YouTube Music" value={nova.link}
-              onChange={(e) => { setNova((n) => ({ ...n, link: e.target.value })); t.setErro('') }} aria-label="Link da playlist" />
+            <input required placeholder="Link da playlist ou da música" value={nova.link}
+              onChange={(e) => { setNova((n) => ({ ...n, link: e.target.value })); t.setErro('') }} aria-label="Link da playlist ou da música" />
+            <input maxLength={60} placeholder="Nome (opcional para música)" value={nova.nome}
+              onChange={(e) => setNova((n) => ({ ...n, nome: e.target.value }))} aria-label="Nome" />
             <div className="trilha-nova-botoes">
               <button type="button" className="botao secundario pequeno" onClick={() => setMostrarNova(false)}>Cancelar</button>
-              <button className="botao pequeno" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar playlist'}</button>
+              <button className="botao pequeno" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
             </div>
-            <small>A playlist precisa ser pública ou não listada.</small>
+            <small>Vale link de playlist (pública ou não listada) ou de uma música avulsa. Sem nome, a música usa o título do YouTube.</small>
           </form>
         )}
 
