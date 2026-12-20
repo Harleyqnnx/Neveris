@@ -28,6 +28,16 @@ function Avatar({ p, tamanho = 44 }) {
     : <span className="cel-avatar cel-letra" style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.42 }}>{texto[0]?.toUpperCase()}</span>
 }
 
+// Numa conversa, "contato" é quem foi procurado e "jogador" é quem escreveu primeiro.
+// O jogador está sempre do lado "jogador". O mestre fica do lado do personagem que está interpretando:
+// "contato" nas conversas com Escolhidos, ou qualquer um dos dois numa conversa entre personagens dele.
+function ladoDe(modo, euId, contatoId) {
+  if (modo !== 'mestre') return 'jogador'
+  return contatoId === euId ? 'contato' : 'jogador'
+}
+// marcar_visto e as contagens de não lidas usam "mestre" para o lado contato
+const ladoVisto = (lado) => (lado === 'contato' ? 'mestre' : 'jogador')
+
 function Relogio({ ajusteSeg = 0 }) {
   const [agora, setAgora] = useState(Date.now())
   useEffect(() => { setAgora(Date.now()); const t = setInterval(() => setAgora(Date.now()), 5000); return () => clearInterval(t) }, [ajusteSeg])
@@ -238,19 +248,20 @@ export default function Celular() {
     const canal = supabase.channel('celular-neveris')
       .on('broadcast', { event: 'digitando' }, ({ payload }) => {
         if (!payload?.conversa_id) return
-        // só mostra quando quem digita é o outro lado
-        if (payload.lado === configRef.current.modo) return
+        // só mostra quando quem digita é outro personagem
+        if (payload.quem && payload.quem === configRef.current.euId) return
+        if (!payload.quem && payload.lado === configRef.current.modo) return
         setDigitando((d) => ({ ...d, [payload.conversa_id]: payload.parou ? 0 : Date.now() + 4000 }))
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagens' }, (ev) => {
         const m = ev.new
-        const ladoDeQuemEscreveu = m.lado === 'jogador' ? 'jogador' : 'mestre'
-        if (ladoDeQuemEscreveu !== configRef.current.modo) setDigitando((d) => ({ ...d, [m.conversa_id]: 0 }))
+        setDigitando((d) => (d[m.conversa_id] ? { ...d, [m.conversa_id]: 0 } : d))
         const a = abertaRef.current
         if (a?.conversa?.id === m.conversa_id) {
           setMensagens((lista) => (lista.some((x) => x.id === m.id) ? lista : [...lista, m]))
-          const lado = configRef.current.modo
-          if ((lado === 'mestre' && m.lado === 'jogador') || (lado === 'jogador' && m.lado === 'contato')) marcarVisto(m.conversa_id, lado)
+          const c = configRef.current
+          const meu = ladoDe(c.modo, c.euId, a.contato?.id)
+          if (m.lado !== meu) marcarVisto(m.conversa_id, ladoVisto(meu))
         }
         carregarConversas()
       })
@@ -287,10 +298,11 @@ export default function Celular() {
     const agora = Date.now()
     if (!parou && agora - ultimoDigitando.current < 1500) return
     ultimoDigitando.current = parou ? 0 : agora
-    canalRef.current.send({ type: 'broadcast', event: 'digitando', payload: { conversa_id: id, lado: configRef.current.modo, parou } })
+    canalRef.current.send({ type: 'broadcast', event: 'digitando', payload: { conversa_id: id, lado: configRef.current.modo, quem: configRef.current.euId, parou } })
   }
 
   const porId = (id) => historia?.personagens.find((p) => p.id === id)
+  const meuLado = aberta ? ladoDe(config.modo, eu?.id, aberta.contato?.id) : (mestre ? 'contato' : 'jogador')
   // nome usado no chat: o apelido do Escolhido, se ele tiver um
   const nomeChat = (p) => (p ? apelidos[p.id] || p.nome : '')
 
@@ -326,7 +338,7 @@ export default function Celular() {
       if (!mestre && conversa.oculta_jogador_em) consulta = consulta.gt('created_at', conversa.oculta_jogador_em)
       const { data } = await consulta
       setMensagens(data || [])
-      await marcarVisto(conversa.id, config.modo)
+      await marcarVisto(conversa.id, ladoVisto(ladoDe(config.modo, config.euId, contato.id)))
       carregarConversas()
     }
   }
@@ -417,7 +429,7 @@ export default function Celular() {
       try { imagem_url = await enviarImagem(fotoPendente.arquivo, 'celular') }
       catch (err) { setErro('Não foi possível enviar a foto: ' + err.message); setEnviando(false); return }
     }
-    const lado = mestre ? 'contato' : 'jogador'
+    const lado = meuLado
     const { data: msg, error } = await supabase.from('mensagens')
       .insert({ conversa_id: conversa.id, lado, texto: t || null, imagem_url, responde_a: respondendo?.id || null }).select('*').single()
     setEnviando(false)
@@ -427,7 +439,7 @@ export default function Celular() {
     descartarFoto()
     setRespondendo(null)
     setMensagens((lista) => (lista.some((x) => x.id === msg.id) ? lista : [...lista, msg]))
-    await marcarVisto(conversa.id, config.modo)
+    await marcarVisto(conversa.id, ladoVisto(meuLado))
     carregarConversas()
   }
 
@@ -463,7 +475,7 @@ export default function Celular() {
   // cada lado tem uma reação por mensagem; tocar na mesma tira
   async function reagir(m, emoji) {
     setSelecionada(null)
-    const lado = mestre ? 'contato' : 'jogador'
+    const lado = meuLado
     const novo = m.reacoes?.[lado] === emoji ? null : emoji
     const reacoes = { ...(m.reacoes || {}) }
     if (novo) reacoes[lado] = novo; else delete reacoes[lado]
@@ -522,31 +534,50 @@ export default function Celular() {
       .map((c) => ({ c, outro: porId(c.contato_id) }))
       .filter(({ outro: o }) => !termo || o.nome.toLowerCase().includes(termo))
     : []
-  // mestre: conversas com o personagem que ele está interpretando
+  // mestre: conversas do personagem que ele está interpretando, com Escolhidos ou com outros personagens dele
+  const ehDaHistoria = (id) => fichasJogador.some((p) => p.id === id) || fichasMestre.some((p) => p.id === id)
   const conversasMestre = mestre && eu
-    ? conversas.filter((c) => c.contato_id === eu.id && fichasJogador.some((p) => p.id === c.remetente_personagem_id))
-      .map((c) => ({ c, outro: porId(c.remetente_personagem_id) }))
-      .filter(({ outro: o }) => !termo || o.nome.toLowerCase().includes(termo))
+    ? conversas.filter((c) =>
+        (c.contato_id === eu.id && ehDaHistoria(c.remetente_personagem_id))
+        || (c.remetente_personagem_id === eu.id && fichasMestre.some((p) => p.id === c.contato_id)))
+      .map((c) => ({ c, outro: porId(c.contato_id === eu.id ? c.remetente_personagem_id : c.contato_id) }))
+      .filter(({ outro: o }) => o && (!termo || o.nome.toLowerCase().includes(termo) || (apelidos[o.id] || '').toLowerCase().includes(termo)))
     : []
   const listaConversas = mestre ? conversasMestre : conversasJogador
 
-  // botão "+": jogador escolhe um personagem do Bestiário, mestre escolhe um Escolhido
+  // botão "+": jogador escolhe um personagem do mestre; o mestre escolhe um Escolhido ou outro personagem dele
   const opcoesNova = mestre ? fichasJogador : fichasMestre
+  const outrosPersonagens = mestre ? fichasMestre.filter((p) => p.id !== eu?.id) : []
   function conversaCom(p) {
     return mestre
-      ? conversas.find((c) => c.contato_id === eu.id && c.remetente_personagem_id === p.id)
+      ? conversas.find((c) => (c.contato_id === eu.id && c.remetente_personagem_id === p.id) || (c.contato_id === p.id && c.remetente_personagem_id === eu.id))
       : conversas.find((c) => c.contato_id === p.id && c.remetente_personagem_id === eu.id)
+  }
+  // abre uma conversa da lista, do lado certo
+  function abrirConversa(c, o) {
+    if (!mestre) return abrir(o, c, eu)
+    if (c.contato_id === eu.id) return abrir(eu, c, o)
+    return abrir(o, c, eu)
   }
   function iniciarCom(p) {
     setNovaAberta(false)
     const c = conversaCom(p)
-    if (mestre) abrir(eu, c, p)
-    else abrir(p, c, eu)
+    if (c) return abrirConversa(c, p)
+    if (!mestre) return abrir(p, null, eu)
+    // com um Escolhido, o personagem do mestre é o contato; entre personagens, quem começa escreve para o outro
+    if (p.tipo === 'escolhido') abrir(eu, null, p)
+    else abrir(p, null, eu)
   }
 
   // não lidas por personagem (para o mestre ver quem tem mensagem esperando)
   const naoLidasPorPersonagem = {}
-  for (const c of conversas) naoLidasPorPersonagem[c.contato_id] = (naoLidasPorPersonagem[c.contato_id] || 0) + (naoLidas[c.id]?.mestre || 0)
+  for (const c of conversas) {
+    naoLidasPorPersonagem[c.contato_id] = (naoLidasPorPersonagem[c.contato_id] || 0) + (naoLidas[c.id]?.mestre || 0)
+    // conversa entre personagens do mestre: quem escreveu primeiro também pode ter mensagens esperando
+    if (fichasMestre.some((p) => p.id === c.remetente_personagem_id)) {
+      naoLidasPorPersonagem[c.remetente_personagem_id] = (naoLidasPorPersonagem[c.remetente_personagem_id] || 0) + (naoLidas[c.id]?.jogador || 0)
+    }
+  }
 
   const naoLidasOutros = Object.entries(naoLidasPorPersonagem).reduce((s, [id, n]) => s + (id !== eu?.id ? n : 0), 0)
 
@@ -555,7 +586,7 @@ export default function Celular() {
   // minha mensagem foi lida se o outro lado abriu a conversa depois dela
   const lida = (m) => {
     if (!conversaAtual) return false
-    const vistoOutro = mestre ? conversaAtual.visto_jogador_em : conversaAtual.visto_mestre_em
+    const vistoOutro = meuLado === 'contato' ? conversaAtual.visto_jogador_em : conversaAtual.visto_mestre_em
     return Boolean(vistoOutro) && vistoOutro >= m.created_at
   }
   // o relógio do topo do celular segue a hora do jogo: da conversa aberta ou, fora dela, da última conversa aberta
@@ -564,8 +595,8 @@ export default function Celular() {
     : (conversas.find((c) => c.id === ultimaAbertaId) || conversas[0] || null)
   const fotosConversa = mensagens.filter((m) => m.imagem_url && !m.apagada).slice().reverse()
 
-  const minhaMensagem = (m) => (mestre ? m.lado === 'contato' : m.lado === 'jogador')
-  const outro = aberta ? (mestre ? aberta.remetente : aberta.contato) : null
+  const minhaMensagem = (m) => m.lado === meuLado
+  const outro = aberta ? (meuLado === 'contato' ? aberta.remetente : aberta.contato) : null
 
   if (historias === null) return <Carregando />
 
@@ -619,17 +650,18 @@ export default function Celular() {
                     )}
                     {listaConversas.map(({ c, outro: o }) => {
                       const ult = c.mensagens?.[0]
-                      const n = naoLidas[c.id]?.[mestre ? 'mestre' : 'jogador']
-                      const meuLado = mestre ? 'contato' : 'jogador'
+                      const meuLadoAqui = ladoDe(config.modo, eu.id, c.contato_id)
+                      const n = naoLidas[c.id]?.[ladoVisto(meuLadoAqui)]
+                      const entrePersonagens = mestre && o.tipo !== 'escolhido'
                       return (
-                        <button key={c.id} className="app-item" onClick={() => (mestre ? abrir(eu, c, o) : abrir(o, c, eu))}>
+                        <button key={c.id} className="app-item" onClick={() => abrirConversa(c, o)}>
                           <Avatar p={o} />
                           <span className="app-item-texto">
                             <strong>{nomeChat(o)}</strong>
-                            {mestre && apelidos[o.id] && <small className="nome-real">{o.nome}</small>}
+                            {mestre && (apelidos[o.id] || entrePersonagens) && <small className="nome-real">{apelidos[o.id] ? o.nome : ''}{apelidos[o.id] && entrePersonagens ? ' · ' : ''}{entrePersonagens ? 'seu personagem' : ''}</small>}
                             {estaDigitando(c.id)
                               ? <small className="digitando-txt">digitando…</small>
-                              : <small className={ult?.apagada ? 'previa-apagada' : ''}>{ult ? `${ult.lado === meuLado ? 'Você: ' : ''}${ult.apagada ? 'Mensagem apagada' : ult.texto || 'Foto'}` : '—'}</small>}
+                              : <small className={ult?.apagada ? 'previa-apagada' : ''}>{ult ? `${ult.lado === meuLadoAqui ? 'Você: ' : ''}${ult.apagada ? 'Mensagem apagada' : ult.texto || 'Foto'}` : '—'}</small>}
                           </span>
                           <span className="app-item-meta">
                             {ult && <small>{hora(quando(ult))}</small>}
@@ -640,7 +672,7 @@ export default function Celular() {
                     })}
                   </div>
 
-                  <button className="app-mais" onClick={() => setNovaAberta(true)} aria-label={mestre ? 'Mandar mensagem a um Escolhido' : 'Mandar mensagem a um personagem'}>+</button>
+                  <button className="app-mais" onClick={() => setNovaAberta(true)} aria-label={mestre ? 'Mandar mensagem a um Escolhido ou a outro personagem' : 'Mandar mensagem a um personagem'}>+</button>
 
                   {novaAberta && (
                     <div className="app-folha" role="dialog" aria-label="Nova mensagem">
@@ -648,12 +680,18 @@ export default function Celular() {
                         <strong>Nova mensagem</strong>
                         <button onClick={() => setNovaAberta(false)} aria-label="Fechar">✕</button>
                       </div>
-                      <small className="app-folha-dica">{mestre ? `Escolha um Escolhido para ${nomeChat(eu)} escrever` : 'Escolha um personagem'}</small>
+                      <small className="app-folha-dica">{mestre ? `Com quem ${nomeChat(eu)} vai conversar?` : 'Escolha um personagem'}</small>
                       <div className="app-folha-lista">
+                        {mestre && <span className="app-folha-grupo">Escolhidos</span>}
                         {opcoesNova.length === 0 && (
                           <div className="app-vazio">{mestre ? 'Nenhum Escolhido vinculado a esta história.' : 'Nenhum personagem vinculado a esta história.'}</div>
                         )}
-                        {opcoesNova.map((p) => (
+                        {[...opcoesNova, ...(mestre ? [{ grupo: true, id: '__grupo' }] : []), ...outrosPersonagens].map((p) => p.grupo ? (
+                          <span key={p.id} className="app-folha-grupo">
+                            Seus outros personagens
+                            {outrosPersonagens.length === 0 && <small>Vincule outro personagem a esta história para eles conversarem.</small>}
+                          </span>
+                        ) : (
                           <button key={p.id} className="app-item" onClick={() => iniciarCom(p)}>
                             <Avatar p={p} />
                             <span className="app-item-texto">
@@ -801,7 +839,7 @@ export default function Celular() {
                             <div className={`bolha-reacoes ${minhaMensagem(m) ? 'minha' : 'dele'}`}
                               aria-label={`Reações: ${Object.values(m.reacoes).join(' ')}`}>
                               {Object.entries(m.reacoes).map(([lado, emoji]) => (
-                                <span key={lado} title={lado === (mestre ? 'contato' : 'jogador') ? 'Sua reação' : `Reação de ${nomeChat(outro)}`}>{emoji}</span>
+                                <span key={lado} title={lado === meuLado ? 'Sua reação' : `Reação de ${nomeChat(outro)}`}>{emoji}</span>
                               ))}
                             </div>
                           )}
@@ -809,7 +847,7 @@ export default function Celular() {
                             <div className={`bolha-acoes ${minhaMensagem(m) ? 'minha' : 'dele'}`}>
                               <div className="reagir-linha" role="group" aria-label="Reagir">
                                 {REACOES.map((emoji) => (
-                                  <button key={emoji} className={m.reacoes?.[mestre ? 'contato' : 'jogador'] === emoji ? 'escolhida' : ''}
+                                  <button key={emoji} className={m.reacoes?.[meuLado] === emoji ? 'escolhida' : ''}
                                     onClick={() => reagir(m, emoji)} aria-label={`Reagir com ${emoji}`}>{emoji}</button>
                                 ))}
                               </div>
