@@ -67,8 +67,9 @@ export default function EditarMapa() {
       const { error: e2 } = await supabase.from('cronica_mapas').insert(por.map((cronica_id) => ({ cronica_id, mapa_id: data.id })))
       if (e2) return setMsg({ erro: true, texto: 'O mapa foi salvo, mas as histórias não: ' + e2.message })
     }
-    setMsg({ texto: 'Salvo!' })
-    if (novo) navegar(`/admin/mapa/${data.id}`, { replace: true })
+    setSalvando(false)
+    // depois de salvar, abre o mapa pronto
+    navegar(`/mapas/${dados.slug}`)
   }
 
   async function excluir() {

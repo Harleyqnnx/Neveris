@@ -21,7 +21,12 @@ export default function Perfil() {
   if (!dados) return <div className="container" style={{ padding: '80px 0' }}><Vazio titulo="Este personagem não foi encontrado." /></div>
 
   const p = dados
-  const ficha = [
+  const ficha = (p.tipo === 'criatura' ? [
+    ['Tipo', TIPOS[p.tipo]],
+    ['Origem', p.origem],
+    ['Tempo médio de vida', p.tempo_vida],
+    ['Se alimenta de', p.alimentacao],
+  ] : [
     ['Tipo', p.tipo === 'escolhido' ? null : TIPOS[p.tipo]],
     ['Jogador', p.jogador],
     ['Academia', p.academia],
@@ -30,7 +35,7 @@ export default function Perfil() {
     ['Pronomes', p.pronomes],
     ['Gênero', p.genero],
     ['Sexualidade', p.sexualidade],
-  ].filter(([, v]) => v)
+  ]).filter(([, v]) => v)
   const cronicas = (p.cronica_personagens || []).map((l) => l.cronicas).filter(Boolean)
   const voltar = ['escolhido', 'personagem'].includes(p.tipo) ? ['/escolhidos', 'Escolhidos'] : ['/bestiario', 'Bestiário']
   const tags = (p.tags || []).map((x) => x.tag).filter(Boolean)

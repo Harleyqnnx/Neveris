@@ -9,7 +9,7 @@ import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = {
   nome: '', slug: '', tipo: 'escolhido', epiteto: '', resumo: '', historia: '',
-  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '',
+  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '', tempo_vida: '', alimentacao: '',
   imagem_url: '', imagens: [], publico: true, ordem: 0,
 }
 
@@ -285,14 +285,22 @@ export default function EditarPersonagem() {
                 <input id="jogador" placeholder="Quem joga com este personagem" value={p.jogador} onChange={mudar('jogador')} />
               </div>
             )}
-            <div className="linha-campos">
-              <div className="campo"><label htmlFor="academia">Academia</label><input id="academia" value={p.academia} onChange={mudar('academia')} /></div>
-              <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="Cidade, país…" value={p.origem} onChange={mudar('origem')} /></div>
-              <div className="campo"><label htmlFor="idade">Idade</label><input id="idade" value={p.idade} onChange={mudar('idade')} /></div>
-              <div className="campo"><label htmlFor="pronomes">Pronomes</label><input id="pronomes" value={p.pronomes} onChange={mudar('pronomes')} /></div>
-              <div className="campo"><label htmlFor="genero">Gênero</label><input id="genero" value={p.genero} onChange={mudar('genero')} /></div>
-              <div className="campo"><label htmlFor="sexualidade">Sexualidade</label><input id="sexualidade" value={p.sexualidade} onChange={mudar('sexualidade')} /></div>
-            </div>
+            {p.tipo === 'criatura' ? (
+              <div className="linha-campos">
+                <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="Onde vive, de onde vem…" value={p.origem} onChange={mudar('origem')} /></div>
+                <div className="campo"><label htmlFor="tempo_vida">Tempo médio de vida</label><input id="tempo_vida" placeholder="Ex.: 300 anos" value={p.tempo_vida} onChange={mudar('tempo_vida')} /></div>
+                <div className="campo"><label htmlFor="alimentacao">Se alimenta de</label><input id="alimentacao" placeholder="Ex.: sangue, sonhos, frutas silvestres" value={p.alimentacao} onChange={mudar('alimentacao')} /></div>
+              </div>
+            ) : (
+              <div className="linha-campos">
+                <div className="campo"><label htmlFor="academia">Academia</label><input id="academia" value={p.academia} onChange={mudar('academia')} /></div>
+                <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="Cidade, país…" value={p.origem} onChange={mudar('origem')} /></div>
+                <div className="campo"><label htmlFor="idade">Idade</label><input id="idade" value={p.idade} onChange={mudar('idade')} /></div>
+                <div className="campo"><label htmlFor="pronomes">Pronomes</label><input id="pronomes" value={p.pronomes} onChange={mudar('pronomes')} /></div>
+                <div className="campo"><label htmlFor="genero">Gênero</label><input id="genero" value={p.genero} onChange={mudar('genero')} /></div>
+                <div className="campo"><label htmlFor="sexualidade">Sexualidade</label><input id="sexualidade" value={p.sexualidade} onChange={mudar('sexualidade')} /></div>
+              </div>
+            )}
             <div className="campo">
               <label htmlFor="resumo">Resumo</label>
               <textarea id="resumo" style={{ minHeight: 90 }} placeholder="Uma ou duas frases que apresentam o personagem." value={p.resumo} onChange={mudar('resumo')} />

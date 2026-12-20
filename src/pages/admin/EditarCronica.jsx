@@ -92,8 +92,8 @@ export default function EditarCronica() {
       await supabase.from('cronica_personagens').insert(ligados.map((pid) => ({ cronica_id: data.id, personagem_id: pid })))
     }
     setSalvando(false)
-    setMsg({ texto: 'Salvo!' })
-    if (novo) navegar(`/admin/cronica/${data.id}`, { replace: true })
+    // depois de salvar, abre a crônica pronta
+    navegar(`/cronicas/${dados.slug}`)
   }
 
   async function excluir() {
