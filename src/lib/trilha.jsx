@@ -19,6 +19,62 @@ function lerVolume() {
 
 // títulos das faixas, buscados uma vez por vídeo
 const cacheTitulos = new Map()
+// Lista as músicas de uma playlist sem tocar nada: um player escondido só "lê" a playlist.
+const cacheListas = new Map()
+export async function lerPlaylist(listId) {
+  if (cacheListas.has(listId)) return cacheListas.get(listId)
+  const YT = await carregarApiYouTube()
+  const caixa = document.createElement('div')
+  caixa.style.cssText = 'position:fixed;left:-9999px;top:0;width:200px;height:120px;pointer-events:none;opacity:0'
+  const alvo = document.createElement('div')
+  caixa.appendChild(alvo); document.body.appendChild(caixa)
+  try {
+    const ids = await new Promise((resolve) => {
+      let p
+      const fim = setTimeout(() => resolve([]), 15000)
+      p = new YT.Player(alvo, {
+        width: '200', height: '120',
+        playerVars: { enablejsapi: 1, origin: window.location.origin },
+        events: {
+          onReady: () => {
+            p.mute?.()
+            p.cuePlaylist({ list: listId, listType: 'playlist', index: 0 })
+            const t = setInterval(() => {
+              const l = p.getPlaylist?.()
+              if (l?.length) { clearInterval(t); clearTimeout(fim); resolve(l) }
+            }, 300)
+            setTimeout(() => clearInterval(t), 15000)
+          },
+        },
+      })
+    })
+    if (ids.length) cacheListas.set(listId, ids)
+    return ids
+  } finally {
+    setTimeout(() => caixa.remove(), 100)
+  }
+}
+
+// títulos de uma lista de vídeos, buscados aos poucos
+export function useTitulos(ids) {
+  const [titulos, setTitulos] = useState({})
+  useEffect(() => {
+    let vivo = true
+    const faltam = ids.filter((id) => !cacheTitulos.has(id))
+    setTitulos(Object.fromEntries(ids.filter((id) => cacheTitulos.has(id)).map((id) => [id, cacheTitulos.get(id)])))
+    async function trabalhador() {
+      while (vivo && faltam.length) {
+        const id = faltam.shift()
+        const t = await buscarTitulo(id)
+        if (vivo && t) setTitulos((x) => ({ ...x, [id]: t }))
+      }
+    }
+    for (let i = 0; i < 4; i++) trabalhador()
+    return () => { vivo = false }
+  }, [ids])
+  return titulos
+}
+
 export async function buscarTitulo(id) {
   if (cacheTitulos.has(id)) return cacheTitulos.get(id)
   const url = `https://www.youtube.com/watch?v=${id}`
@@ -289,20 +345,8 @@ export function TrilhaProvider({ children }) {
   }
 
   // nomes das faixas, poucos de cada vez
-  useEffect(() => {
-    let vivo = true
-    const faltam = faixas.filter((id) => !cacheTitulos.has(id))
-    setTitulos(Object.fromEntries(faixas.filter((id) => cacheTitulos.has(id)).map((id) => [id, cacheTitulos.get(id)])))
-    async function trabalhador() {
-      while (vivo && faltam.length) {
-        const id = faltam.shift()
-        const t = await buscarTitulo(id)
-        if (vivo && t) setTitulos((x) => ({ ...x, [id]: t }))
-      }
-    }
-    for (let i = 0; i < 4; i++) trabalhador()
-    return () => { vivo = false }
-  }, [faixas])
+  const titulosFaixas = useTitulos(faixas)
+  useEffect(() => { setTitulos(titulosFaixas) }, [titulosFaixas])
 
   // ---------- player ----------
   async function entrar() {
@@ -369,9 +413,11 @@ export function TrilhaProvider({ children }) {
     setEntrou(false); setFaixas([]); setInfo({ titulo: '', autor: '', faixa: 0, total: 0, tocando: false })
   }
 
-  async function tocarPlaylist(pl) {
+  // indice: começa direto nessa música da playlist
+  async function tocarPlaylist(pl, indice = 0) {
     await entrar()
-    await comando({ list_id: pl.list_id, nome: pl.nome, indice: 0, posicao: 0, tocando: true })
+    historico.current = []
+    await comando({ list_id: pl.list_id, nome: pl.nome, indice, posicao: 0, tocando: true })
   }
 
   async function alternar() {

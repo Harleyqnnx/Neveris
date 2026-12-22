@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ehMusicaAvulsa, extrairLink, idDaMusica } from '../lib/youtube'
-import { IconeTrilha as Icone, buscarTitulo, useTrilha } from '../lib/trilha'
+import { IconeTrilha as Icone, buscarTitulo, lerPlaylist, useTitulos, useTrilha } from '../lib/trilha'
 
 const semAcento = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 // Controles da trilha sonora no Tabletop. O player em si vive no topo do app
 // (lib/trilha.jsx), para a música continuar nas outras páginas.
+const SEM_IDS = []
+
 export default function TrilhaSonora() {
   const t = useTrilha()
   const { admin, estado, playlists, entrou, carregandoPlayer, info, volume, erro, faixas, titulos } = t
@@ -14,6 +16,9 @@ export default function TrilhaSonora() {
   const [salvando, setSalvando] = useState(false)
   const [mostrarNova, setMostrarNova] = useState(false)
   const [busca, setBusca] = useState('')
+  // playlist aberta para escolher a música antes de tocar
+  const [aberta, setAberta] = useState(null) // { pl, ids, carregando, erro }
+  const titulosAberta = useTitulos(aberta?.ids || SEM_IDS)
   const espaco = useRef(null)
   const listaFaixas = useRef(null)
 
@@ -37,6 +42,27 @@ export default function TrilhaSonora() {
     if (!termo) return todas
     return todas.filter(({ i, t: x }) => semAcento(`${x?.titulo || ''} ${x?.autor || ''} ${i + 1}`).includes(termo))
   }, [faixas, titulos, termo])
+
+  const abertaFiltradas = useMemo(() => {
+    const todas = (aberta?.ids || []).map((id, i) => ({ id, i, t: titulosAberta[id] }))
+    if (!termo) return todas
+    return todas.filter(({ i, t: x }) => semAcento(`${x?.titulo || ''} ${x?.autor || ''} ${i + 1}`).includes(termo))
+  }, [aberta, titulosAberta, termo])
+
+  async function abrirPlaylist(pl) {
+    if (aberta?.pl.id === pl.id) { setAberta(null); return }
+    // a que já está tocando mostra as faixas no painel de sempre
+    if (estado?.list_id === pl.list_id && entrou && faixas.length) { setAberta(null); return }
+    setAberta({ pl, ids: [], carregando: true })
+    const ids = await lerPlaylist(pl.list_id).catch(() => [])
+    setAberta((a) => (a?.pl.id === pl.id ? { pl, ids, carregando: false, erro: !ids.length } : a))
+  }
+
+  async function tocarDaqui(i) {
+    const pl = aberta.pl
+    setAberta(null); setBusca('')
+    await t.tocarPlaylist(pl, i)
+  }
 
   // mantém a faixa atual à vista na lista
   useEffect(() => {
@@ -173,18 +199,24 @@ export default function TrilhaSonora() {
         <ul>
           {playlistsFiltradas.map((pl) => {
             const atual = estado?.list_id === pl.list_id
+            const avulsa = ehMusicaAvulsa(pl.list_id)
+            const estaAberta = aberta?.pl.id === pl.id
             const conteudo = (
               <>
                 <span className="trilha-pl-icone">{atual && estado.tocando ? <span className="ondas"><i /><i /><i /></span> : <Icone nome={ehMusicaAvulsa(pl.list_id) ? 'nota' : 'tocar'} />}</span>
                 <span className="trilha-pl-nome">{pl.nome}</span>
-                {ehMusicaAvulsa(pl.list_id) && <span className="trilha-pl-tipo">Música</span>}
+                {avulsa && <span className="trilha-pl-tipo">Música</span>}
+                {!avulsa && <span className={`trilha-pl-abrir ${estaAberta ? 'aberta' : ''}`} aria-hidden="true">›</span>}
               </>
             )
             return (
-              <li key={pl.id} className={atual ? 'atual' : ''}>
-                {admin
-                  ? <button className="trilha-pl" onClick={() => t.tocarPlaylist(pl)} title={`Tocar "${pl.nome}" para todos`}>{conteudo}</button>
-                  : <span className="trilha-pl">{conteudo}</span>}
+              <li key={pl.id} className={`${atual ? 'atual' : ''} ${estaAberta ? 'aberta' : ''}`}>
+                {avulsa
+                  ? (admin
+                    ? <button className="trilha-pl" onClick={() => t.tocarPlaylist(pl)} title={`Tocar "${pl.nome}" para todos`}>{conteudo}</button>
+                    : <span className="trilha-pl">{conteudo}</span>)
+                  : <button className="trilha-pl" onClick={() => abrirPlaylist(pl)} aria-expanded={estaAberta}
+                      title={`Abrir "${pl.nome}" e escolher a música`}>{conteudo}</button>}
                 {admin && <button className="trilha-pl-apagar" onClick={() => apagarPlaylist(pl)} aria-label={`Tirar ${pl.nome}`}>✕</button>}
               </li>
             )
@@ -207,7 +239,43 @@ export default function TrilhaSonora() {
           </form>
         )}
 
-        {entrou && temTrilha && faixas.length > 0 && (
+        {aberta && (
+          <div className="trilha-faixas">
+            <div className="trilha-faixas-topo">
+              <span className="rotulo-mini">Faixas · {aberta.pl.nome}</span>
+              {admin && aberta.ids.length > 0 && (
+                <button type="button" className="trilha-do-inicio" onClick={() => tocarDaqui(0)}><Icone nome="tocar" tamanho={12} /> Tocar do início</button>
+              )}
+            </div>
+            {aberta.carregando && <p className="suave trilha-vazia">Abrindo a playlist…</p>}
+            {aberta.erro && <p className="suave trilha-vazia">Não foi possível abrir as músicas desta playlist. {admin ? 'Você ainda pode tocar do início clicando aqui: ' : ''}
+              {admin && <button type="button" className="trilha-do-inicio" onClick={() => tocarDaqui(0)}>Tocar</button>}</p>}
+            {!aberta.carregando && aberta.ids.length > 0 && abertaFiltradas.length === 0 && <p className="suave trilha-vazia">Nenhuma música com esse nome nesta playlist.</p>}
+            <ol>
+              {abertaFiltradas.map(({ id, i, t: x }) => {
+                const conteudo = (
+                  <>
+                    <span className="trilha-fx-num">{i + 1}</span>
+                    <img src={`https://i.ytimg.com/vi/${id}/default.jpg`} alt="" loading="lazy" />
+                    <span className="trilha-fx-texto">
+                      <strong>{x?.titulo || `Faixa ${i + 1}`}</strong>
+                      {x?.autor && <small>{x.autor}</small>}
+                    </span>
+                  </>
+                )
+                return (
+                  <li key={`${id}-${i}`}>
+                    {admin
+                      ? <button className="trilha-fx" onClick={() => tocarDaqui(i)} title="Tocar esta música para todos">{conteudo}</button>
+                      : <span className="trilha-fx">{conteudo}</span>}
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        )}
+
+        {!aberta && entrou && temTrilha && faixas.length > 0 && (
           <div className="trilha-faixas">
             <span className="rotulo-mini">Faixas · {estado.playlist_nome}</span>
             {faixasFiltradas.length === 0 && <p className="suave trilha-vazia">Nenhuma música com esse nome nesta playlist.</p>}

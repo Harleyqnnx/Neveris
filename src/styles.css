@@ -1351,3 +1351,11 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .cenario span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--fonte-serif); font-size: 1.15rem; color: var(--texto-forte); }
 .cenario small { font-family: var(--fonte-texto); font-size: .68rem; letter-spacing: .2em; text-transform: uppercase; color: var(--brilho); font-weight: 600; }
 .cronica-corpo .cenario-curto { color: var(--brilho); font-size: .85rem; margin: 0 0 8px; }
+
+/* trilha: abrir a playlist para escolher a música */
+.trilha-pl-abrir { margin-left: auto; flex-shrink: 0; font-size: 1.2rem; line-height: 1; color: var(--texto-suave); transition: transform .2s; }
+.trilha-pl-abrir.aberta { transform: rotate(90deg); color: var(--destaque); }
+.trilha-lista li.aberta { background: var(--superficie-2); }
+.trilha-faixas-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.trilha-do-inicio { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--borda); background: none; color: var(--texto); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+.trilha-do-inicio:hover { border-color: var(--destaque); color: var(--destaque); }
