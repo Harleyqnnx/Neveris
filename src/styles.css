@@ -1483,3 +1483,17 @@ input.voz-volume { display: block; width: 90px; accent-color: var(--primaria); m
 .tela-volume { display: flex; align-items: center; gap: 6px; color: #f6ecdd; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .tela-volume input { width: 100px; accent-color: var(--primaria); margin: 0; }
 .voz-pessoas li.eu .voz-avatar { background: var(--primaria); color: var(--primaria-texto); }
+
+/* mapa do Tabletop reduzido */
+.mapa-titulo { display: flex; align-items: center; justify-content: center; gap: 12px; position: relative; }
+.mapa-reduzir { position: absolute; right: 0; border: 1px solid var(--borda); background: none; color: var(--texto-forte); border-radius: 999px; padding: 5px 14px;
+  font-family: var(--fonte-texto); font-size: .78rem; font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.mapa-reduzir:hover { border-color: var(--primaria); color: var(--primaria); }
+.mapa-reduzido { width: 100%; display: flex; align-items: center; gap: 14px; padding: 8px 16px 8px 8px; margin-bottom: 36px; border-radius: 999px; border: 1px solid var(--borda);
+  background: var(--superficie); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.mapa-reduzido:hover { border-color: var(--primaria); }
+.mapa-reduzido img { width: 64px; height: 40px; object-fit: cover; border-radius: 999px; }
+.mapa-reduzido-texto { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.mapa-reduzido-texto strong { color: var(--texto-forte); font-size: .92rem; }
+.mapa-reduzido-texto small { color: var(--texto-suave); font-size: .76rem; }
+.mapa-reduzido-acao { font-size: .8rem; font-weight: 800; color: var(--primaria); }

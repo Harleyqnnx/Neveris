@@ -17,6 +17,9 @@ export default function MapaDaMesa({ admin }) {
   const [mapaId, setMapaId] = useState(null)
   const [vistaExterna, setVistaExterna] = useState(null)
   const [erro, setErro] = useState('')
+  // reduzido só neste aparelho, até expandir de novo
+  const [reduzido, setReduzidoBruto] = useState(() => { try { return localStorage.getItem('neveris-mapa-reduzido') === '1' } catch { return false } })
+  const setReduzido = (v) => { setReduzidoBruto(v); try { localStorage.setItem('neveris-mapa-reduzido', v ? '1' : '0') } catch { /* sem armazenamento */ } }
   const canal = useRef(null)
   const ultimoEnvio = useRef(0)
   const pendente = useRef(null)
@@ -89,7 +92,19 @@ export default function MapaDaMesa({ admin }) {
 
   return (
     <>
-      <h2 className="tabletop-secao"><Estrela tamanho={14} /> Mapa</h2>
+      <h2 className="tabletop-secao mapa-titulo"><Estrela tamanho={14} /> Mapa
+        {!reduzido && atual && <button className="mapa-reduzir" onClick={() => setReduzido(true)} title="Reduzir o mapa (só para você)">Reduzir</button>}
+      </h2>
+      {reduzido ? (
+        <button className="mapa-reduzido" onClick={() => setReduzido(false)} title="Expandir o mapa">
+          {atual?.imagem_url && <img src={atual.imagem_url} alt="" />}
+          <span className="mapa-reduzido-texto">
+            <strong>{atual ? atual.titulo : 'Nenhum mapa'}</strong>
+            <small>{atual?.regiao || 'Mapa reduzido'}</small>
+          </span>
+          <span className="mapa-reduzido-acao">Expandir mapa</span>
+        </button>
+      ) : (
       <section className="tabletop-mapas" aria-label="Mapa">
         {admin && mapas.length > 0 && (
           <div className="tabletop-mapas-escolha" role="group" aria-label="Escolher o mapa mostrado para todos">
@@ -118,6 +133,7 @@ export default function MapaDaMesa({ admin }) {
           </div>
         )}
       </section>
+      )}
     </>
   )
 }
