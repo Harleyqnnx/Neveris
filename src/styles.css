@@ -1507,3 +1507,10 @@ input.voz-volume { display: block; width: 90px; accent-color: var(--primaria); m
 .mapa-reduzido-texto strong { color: var(--texto-forte); font-size: .92rem; }
 .mapa-reduzido-texto small { color: var(--texto-suave); font-size: .76rem; }
 .mapa-reduzido-acao { font-size: .8rem; font-weight: 800; color: var(--primaria); }
+
+/* menu centralizado no cabeçalho (logo à esquerda, ações à direita) */
+@media (min-width: 721px) {
+  .cabecalho .container { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .cabecalho .nav { margin-left: 0; justify-self: center; }
+  .cabecalho .acoes-cabecalho { justify-self: end; }
+}
