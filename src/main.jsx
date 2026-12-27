@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './lib/auth'
 import { TrilhaProvider } from './lib/trilha'
+import { TelaProvider } from './lib/tela'
 import Layout from './components/Layout'
 import Inicio from './pages/Inicio'
 import ListaPersonagens from './pages/ListaPersonagens'
@@ -28,6 +29,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <AuthProvider>
       <HashRouter>
         <TrilhaProvider>
+        <TelaProvider>
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Inicio />} />
@@ -53,6 +55,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="*" element={<NaoEncontrado />} />
           </Route>
         </Routes>
+        </TelaProvider>
         </TrilhaProvider>
       </HashRouter>
     </AuthProvider>

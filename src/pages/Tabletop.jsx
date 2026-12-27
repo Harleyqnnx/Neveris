@@ -6,6 +6,7 @@ import { useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
 import TrilhaSonora from '../components/TrilhaSonora'
 import MapaDaMesa from '../components/MapaDaMesa'
+import TransmissaoTela from '../components/TransmissaoTela'
 
 // o motor 3D (three.js) só é baixado quando alguém abre a página de dados
 const Mesa3D = lazy(() => import('../components/Mesa3D'))
@@ -123,8 +124,10 @@ export default function Tabletop() {
       <header className="pagina-topo" style={{ paddingBottom: 30 }}>
         <div className="sobretitulo"><Estrela tamanho={12} /> A mesa</div>
         <h1>Tabletop</h1>
-        <p>A trilha sonora, o mapa e os dados da sessão, no mesmo lugar.</p>
+        <p>A tela do mestre, a trilha sonora, o mapa e os dados da sessão, no mesmo lugar.</p>
       </header>
+
+      <TransmissaoTela />
 
       <TrilhaSonora />
 
