@@ -121,7 +121,11 @@ export function TelaProvider({ children }) {
     const pc = new RTCPeerConnection({ iceServers: ICE })
     conexoes.current.set(msg.de, pc)
     setAssistindo(conexoes.current.size)
-    s.getTracks().forEach((t) => pc.addTrack(t, s))
+    // um transceptor de imagem e um de som, sempre: assim dá para trocar a tela ou o som
+    // no meio da transmissão (replaceTrack), sem reconectar ninguém
+    const v = pc.addTransceiver(s.getVideoTracks()[0], { direction: 'sendonly', streams: [fluxoEnvio] })
+    const a = pc.addTransceiver(s.getAudioTracks()[0] || 'audio', { direction: 'sendonly', streams: [fluxoEnvio] })
+    pc.envios = { video: v.sender, audio: a.sender }
     pc.onicecandidate = (ev) => { if (ev.candidate) enviar({ tipo: 'ice', para: msg.de, candidato: ev.candidate.toJSON() }) }
     pc.onconnectionstatechange = () => {
       if (['failed', 'closed'].includes(pc.connectionState) && conexoes.current.get(msg.de) === pc) fecharConexao(msg.de)
@@ -133,9 +137,36 @@ export function TelaProvider({ children }) {
     } catch { fecharConexao(msg.de) }
   }
 
+  const fluxoEnvio = useRef(new MediaStream()).current
   const avisarAoVivo = useCallback(() => {
-    if (localRef.current) enviar({ tipo: 'ativo', nome: 'O mestre' })
+    const s = localRef.current
+    if (s) enviar({ tipo: 'ativo', nome: 'O mestre', som: s.getAudioTracks().length > 0 })
   }, [enviar])
+
+  // troca a imagem e/ou o som de todos que estão assistindo
+  function aplicarFaixas(video, audio) {
+    const antigo = localRef.current
+    if (!antigo) return
+    const novoVideo = video === undefined ? antigo.getVideoTracks()[0] : video
+    const novoAudio = audio === undefined ? antigo.getAudioTracks()[0] : audio
+    antigo.getTracks().forEach((t) => { if (t !== novoVideo && t !== novoAudio) t.stop() })
+    for (const pc of conexoes.current.values()) {
+      if (video !== undefined) pc.envios?.video.replaceTrack(novoVideo).catch(() => {})
+      if (audio !== undefined) pc.envios?.audio.replaceTrack(novoAudio || null).catch(() => {})
+    }
+    const s = new MediaStream([novoVideo, novoAudio].filter(Boolean))
+    vigiar(s)
+    localRef.current = s
+    setLocal(s)
+    avisarAoVivo()
+  }
+
+  // a imagem terminou (parar compartilhamento) encerra tudo; o som terminou (aba fechada) só tira o som
+  function vigiar(s) {
+    const v = s.getVideoTracks()[0], a = s.getAudioTracks()[0]
+    if (v && !v.vigiada) { v.vigiada = true; v.addEventListener('ended', () => { if (localRef.current?.getVideoTracks()[0] === v) parar() }) }
+    if (a && !a.vigiada) { a.vigiada = true; a.addEventListener('ended', () => { if (localRef.current?.getAudioTracks()[0] === a) aplicarFaixas(undefined, null) }) }
+  }
 
   const parar = useCallback(() => {
     const s = localRef.current
@@ -177,8 +208,7 @@ export function TelaProvider({ children }) {
   }
 
   function comecar(s) {
-    // ao clicar em "Parar compartilhamento" do navegador
-    s.getVideoTracks()[0]?.addEventListener('ended', () => parar())
+    vigiar(s)
     fecharVer()
     localRef.current = s
     setLocal(s)
@@ -201,24 +231,60 @@ export function TelaProvider({ children }) {
     etapaRef.current = { video: s }; setEtapa({ video: s })
   }
 
+  function pedirAba() {
+    return capturar({
+      video: true, audio: { suppressLocalAudioPlayback: false },
+      preferCurrentTab: false, selfBrowserSurface: 'exclude', systemAudio: 'exclude', monitorTypeSurfaces: 'exclude', surfaceSwitching: 'exclude',
+    }).then((aba) => {
+      if (!aba) return null
+      const som = aba.getAudioTracks()[0]
+      aba.getVideoTracks().forEach((t) => t.stop()) // da aba só fica o som
+      if (!som) setErro('Essa aba veio sem som. Escolha de novo e deixe marcada a opção "Compartilhar áudio da aba".')
+      return som || null
+    })
+  }
+
   async function escolherSomAba() {
     const ep = etapaRef.current
     if (!ep) return
-    const aba = await capturar({
-      video: true, audio: { suppressLocalAudioPlayback: false },
-      preferCurrentTab: false, selfBrowserSurface: 'exclude', systemAudio: 'exclude', monitorTypeSurfaces: 'exclude', surfaceSwitching: 'exclude',
-    })
-    if (!aba) return
-    const sons = aba.getAudioTracks()
-    aba.getVideoTracks().forEach((t) => t.stop()) // da aba só fica o som
-    if (!sons.length) {
-      setErro('Essa aba veio sem som. Escolha de novo e deixe marcada a opção "Compartilhar áudio da aba".')
-      return
-    }
+    const som = await pedirAba()
+    if (!som) return
+    const sons = [som]
     etapaRef.current = null; setEtapa(null)
     const s = new MediaStream([...ep.video.getVideoTracks(), ...sons])
     // se a aba do som for fechada, a imagem continua
     comecar(s)
+  }
+
+  // ---------- trocas rápidas durante a transmissão ----------
+  const [trocando, setTrocando] = useState(false)
+  async function trocarTela() {
+    if (!localRef.current || trocando) return
+    setTrocando(true); setErro('')
+    const s = await capturar({ video: { frameRate: { ideal: 30 } }, audio: false, systemAudio: 'exclude', selfBrowserSurface: 'exclude' })
+    setTrocando(false)
+    if (s && localRef.current) aplicarFaixas(s.getVideoTracks()[0], undefined)
+    else s?.getTracks().forEach((t) => t.stop())
+  }
+  async function trocarSom(modo) {
+    if (!localRef.current || trocando) return
+    setErro('')
+    if (modo === 'mudo') { aplicarFaixas(undefined, null); return }
+    setTrocando(true)
+    if (modo === 'aba') {
+      const som = await pedirAba()
+      setTrocando(false)
+      if (som && localRef.current) aplicarFaixas(undefined, som)
+      else som?.stop()
+      return
+    }
+    // todo o som do computador: o navegador só oferece com "Tela inteira", então a imagem também passa a ser a tela inteira
+    const s = await capturar({ video: { frameRate: { ideal: 30 } }, audio: { suppressLocalAudioPlayback: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' })
+    setTrocando(false)
+    if (!s || !localRef.current) { s?.getTracks().forEach((t) => t.stop()); return }
+    const som = s.getAudioTracks()[0]
+    if (!som) setErro('Veio sem som. Escolha "Tela inteira" e marque "Compartilhar áudio do sistema".')
+    aplicarFaixas(s.getVideoTracks()[0], som || null)
   }
 
   function semSomAgora() {
@@ -242,7 +308,7 @@ export function TelaProvider({ children }) {
       if (m.para && m.para !== meuId) return
       switch (m.tipo) {
         case 'ativo': {
-          const av = { host: m.de, nome: m.nome || 'O mestre', visto: Date.now() }
+          const av = { host: m.de, nome: m.nome || 'O mestre', som: Boolean(m.som), visto: Date.now() }
           aoVivoRef.current = av; setAoVivo(av)
           pedir(m.de)
           break
@@ -321,7 +387,7 @@ export function TelaProvider({ children }) {
   const valor = {
     admin: admin && Boolean(sessao), local, transmitindo: Boolean(local), assistindo,
     aoVivo, remoto, conectando, erro, setErro, iniciar, parar, abrirVisor,
-    etapa, escolherSomAba, semSomAgora, cancelarSom,
+    etapa, escolherSomAba, semSomAgora, cancelarSom, trocarTela, trocarSom, trocando,
   }
 
   return (
@@ -332,20 +398,46 @@ export function TelaProvider({ children }) {
   )
 }
 
-// aviso no canto enquanto o mestre transmite e está em outra página
+// pop-up com as opções rápidas enquanto o mestre transmite (pode ser ocultado)
 function TelaMini() {
   const t = useContext(Ctx)
   const local = useLocation()
-  if (!t?.transmitindo || local.pathname === '/tabletop') return null
+  const [oculto, setOculto] = useState(() => { try { return localStorage.getItem('neveris-tela-oculta') === '1' } catch { return false } })
+  if (!t?.transmitindo) return null
+  const ocultar = (v) => { setOculto(v); try { localStorage.setItem('neveris-tela-oculta', v ? '1' : '0') } catch { /* sem armazenamento */ } }
+  const som = t.local?.getAudioTracks().length > 0
+  const pessoas = t.assistindo === 1 ? '1 assistindo' : `${t.assistindo} assistindo`
+  if (oculto) {
+    return (
+      <button className="tela-mini oculto" onClick={() => ocultar(false)} aria-label="Mostrar opções da transmissão" title="Mostrar opções da transmissão">
+        <span className="tela-ao-vivo"><i /> Ao vivo</span><small>{pessoas}</small><span aria-hidden="true">▴</span>
+      </button>
+    )
+  }
   return (
-    <div className="tela-mini" role="region" aria-label="Transmitindo sua tela">
-      <span className="tela-ao-vivo"><i /> Ao vivo</span>
-      <div className="tela-mini-texto">
-        <strong>Transmitindo sua tela</strong>
-        <small>{t.assistindo === 1 ? '1 pessoa assistindo' : `${t.assistindo} pessoas assistindo`}</small>
+    <div className="tela-mini" role="region" aria-label="Opções da transmissão">
+      <div className="tela-mini-topo">
+        <span className="tela-ao-vivo"><i /> Ao vivo</span>
+        <small>{pessoas} · {som ? 'com som' : 'sem som'}</small>
+        <button className="tela-mini-ocultar" onClick={() => ocultar(true)} aria-label="Ocultar" title="Ocultar">▾</button>
       </div>
-      <Link to="/tabletop" className="botao secundario pequeno">Ver</Link>
-      <button className="botao pequeno" onClick={t.parar}>Parar</button>
+      <div className="tela-mini-linha">
+        <span>Imagem</span>
+        <button onClick={t.trocarTela} disabled={t.trocando}>Trocar tela</button>
+      </div>
+      <div className="tela-mini-linha">
+        <span>Som</span>
+        <div className="tela-mini-sons" role="group" aria-label="Som da transmissão">
+          <button onClick={() => t.trocarSom('aba')} disabled={t.trocando} title="Só o som de uma aba do navegador">Aba</button>
+          <button onClick={() => t.trocarSom('mudo')} disabled={t.trocando} className={som ? '' : 'ativo'} aria-pressed={!som}>Sem som</button>
+          <button onClick={() => t.trocarSom('tudo')} disabled={t.trocando} title="Todo o som do computador, inclusive o Discord">Computador</button>
+        </div>
+      </div>
+      {t.erro && <p className="tela-mini-erro">{t.erro}</p>}
+      <div className="tela-mini-acoes">
+        {local.pathname !== '/tabletop' && <Link to="/tabletop" className="tela-mini-ver">Ver no Tabletop</Link>}
+        <button className="tela-mini-parar" onClick={t.parar}>Parar transmissão</button>
+      </div>
     </div>
   )
 }

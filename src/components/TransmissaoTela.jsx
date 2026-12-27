@@ -13,7 +13,7 @@ export default function TransmissaoTela() {
   useEffect(() => t.abrirVisor(), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const fluxo = t.transmitindo ? t.local : t.remoto
-  const temSom = Boolean(fluxo?.getAudioTracks().length) && !t.transmitindo
+  const temSom = Boolean(t.aoVivo?.som && fluxo?.getAudioTracks().length) && !t.transmitindo
 
   useEffect(() => {
     const v = video.current
@@ -51,23 +51,16 @@ export default function TransmissaoTela() {
 
       {!aoVivo && !t.etapa && (
         <div className="tela-convite">
-          <div className="tela-convite-texto">
-            <strong>Transmitir sua tela</strong>
-            <p>Mostre uma janela, uma aba ou a tela inteira para todos que estão no Tabletop, como no Google Meet. Escolha antes qual som vai junto:</p>
-          </div>
+          <span className="tela-convite-texto"><strong>Transmitir sua tela</strong> · escolha o som:</span>
           <div className="tela-opcoes">
-            <button className="tela-opcao" onClick={() => t.iniciar('aba')}>
-              <strong>Tela + som de uma aba</strong>
-              <small>Mostra a tela que quiser e leva só o som de uma aba do navegador (um vídeo, um jogo, uma música). Discord e outros programas ficam de fora.</small>
-              <span className="tela-recomendado">Recomendado</span>
+            <button className="tela-opcao" onClick={() => t.iniciar('aba')} title="A tela que quiser e só o som de uma aba do navegador. Discord e outros programas ficam de fora.">
+              <strong>Tela + som de uma aba</strong><small>Discord fica de fora</small>
             </button>
             <button className="tela-opcao" onClick={() => t.iniciar('mudo')}>
-              <strong>Só a tela, sem som</strong>
-              <small>Ninguém escuta nada do seu computador.</small>
+              <strong>Só a tela</strong><small>Sem som</small>
             </button>
-            <button className="tela-opcao" onClick={() => t.iniciar('tudo')}>
-              <strong>Tela + todo o som do computador</strong>
-              <small>Leva todos os sons, inclusive chamadas do Discord. Para isso, escolha "Tela inteira" e marque "Compartilhar áudio do sistema".</small>
+            <button className="tela-opcao" onClick={() => t.iniciar('tudo')} title='Escolha "Tela inteira" e marque "Compartilhar áudio do sistema".'>
+              <strong>Tela + som do computador</strong><small>Inclui o Discord</small>
             </button>
           </div>
         </div>
@@ -77,7 +70,7 @@ export default function TransmissaoTela() {
         <div className="tela-convite tela-passo2">
           <div className="tela-convite-texto">
             <strong>Passo 2: de qual aba vem o som?</strong>
-            <p>A imagem já está escolhida. Agora escolha a aba do navegador com o som que todos vão ouvir e deixe marcada a opção <em>Compartilhar áudio da aba</em>. A transmissão começa logo depois.</p>
+            <p>Escolha a aba com o som e deixe marcado <em>Compartilhar áudio da aba</em>.</p>
           </div>
           <div className="tela-passo2-botoes">
             <button className="botao" onClick={t.escolherSomAba}>Escolher a aba do som</button>
@@ -109,8 +102,8 @@ export default function TransmissaoTela() {
           </div>
         </div>
       )}
-      {t.transmitindo && <p className="tela-dica">Para trocar o que está sendo mostrado, pare e transmita de novo. A transmissão continua se você for para outra página do site.</p>}
-      {t.erro && <p className="trilha-erro">{t.erro}</p>}
+      {t.transmitindo && <p className="tela-dica">Troque a tela ou o som pelo painel no canto da tela, sem parar a transmissão. Ela continua se você for para outra página do site.</p>}
+      {t.erro && !t.transmitindo && <p className="trilha-erro">{t.erro}</p>}
     </section>
   )
 }

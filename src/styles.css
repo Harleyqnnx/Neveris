@@ -1385,21 +1385,36 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .tela-botao:hover { border-color: var(--brilho); color: var(--brilho); }
 .tela-botao.parar { background: var(--primaria); border-color: var(--primaria); color: var(--primaria-texto); }
 .tela-dica { margin: 10px 0 0; font-size: .82rem; color: var(--texto-suave); }
-.tela-mini { position: fixed; z-index: 61; left: 18px; bottom: 18px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px;
-  background: var(--superficie); border: 1px solid var(--borda); box-shadow: 0 18px 40px rgba(0,0,0,.35); animation: mini-entra .25s ease-out; max-width: calc(100vw - 24px); }
-.tela-mini-texto { display: flex; flex-direction: column; min-width: 0; }
-.tela-mini-texto strong { font-size: .88rem; color: var(--texto-forte); }
-.tela-mini-texto small { font-size: .74rem; color: var(--texto-suave); }
-@media (max-width: 480px) { .tela-mini { left: 12px; bottom: 84px; } }
-.tela-convite { flex-direction: column; align-items: stretch; }
-.tela-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.tela-opcao { position: relative; display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--borda);
-  background: var(--fundo); color: var(--texto); font: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
-.tela-opcao:hover { border-color: var(--primaria); transform: translateY(-2px); }
-.tela-opcao strong { color: var(--texto-forte); font-size: .95rem; }
-.tela-opcao:has(.tela-recomendado) strong { padding-right: 96px; }
-.tela-opcao small { color: var(--texto-suave); font-size: .82rem; line-height: 1.45; }
-.tela-recomendado { position: absolute; top: 14px; right: 14px; font-size: .6rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
-  color: var(--primaria-texto); background: var(--primaria); padding: 3px 8px; border-radius: 999px; }
+.tela-convite { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; padding: 14px 16px; }
+.tela-convite-texto { font-size: .88rem; color: var(--texto-suave); }
+.tela-convite-texto strong { color: var(--texto-forte); }
+.tela-opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.tela-opcao { flex: 1 1 180px; display: flex; flex-direction: column; gap: 1px; text-align: left; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--borda);
+  background: var(--fundo); color: var(--texto); font: inherit; cursor: pointer; transition: border-color .15s; }
+.tela-opcao:hover { border-color: var(--primaria); }
+.tela-opcao strong { color: var(--texto-forte); font-size: .86rem; }
+.tela-opcao small { color: var(--texto-suave); font-size: .74rem; }
 .tela-passo2 { border-style: solid; border-color: var(--primaria); }
 .tela-passo2-botoes { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* painel rápido da transmissão (ocultável) */
+.tela-mini { position: fixed; z-index: 61; left: 18px; bottom: 18px; width: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 10px; padding: 12px 14px;
+  border-radius: 18px; background: var(--superficie); border: 1px solid var(--borda); box-shadow: 0 18px 40px rgba(0,0,0,.35); animation: mini-entra .25s ease-out; }
+.tela-mini.oculto { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; font: inherit; color: var(--texto-forte); }
+.tela-mini.oculto small { color: var(--texto-suave); font-size: .76rem; }
+.tela-mini-topo { display: flex; align-items: center; gap: 8px; }
+.tela-mini-topo small { flex: 1; color: var(--texto-suave); font-size: .76rem; }
+.tela-mini-ocultar { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-forte); cursor: pointer; }
+.tela-mini-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tela-mini-linha > span { font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--brilho); }
+.tela-mini-linha button, .tela-mini-sons button { border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-forte); border-radius: 999px; padding: 5px 11px;
+  font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; }
+.tela-mini-linha button:hover:not(:disabled) { border-color: var(--primaria); }
+.tela-mini-linha button:disabled { opacity: .5; cursor: wait; }
+.tela-mini-sons { display: flex; gap: 4px; }
+.tela-mini-sons button.ativo { background: var(--primaria); border-color: var(--primaria); color: var(--primaria-texto); }
+.tela-mini-erro { margin: 0; font-size: .76rem; color: var(--destaque); }
+.tela-mini-acoes { display: flex; gap: 8px; justify-content: flex-end; }
+.tela-mini-ver { font-size: .78rem; font-weight: 700; color: var(--texto-forte); align-self: center; margin-right: auto; }
+.tela-mini-parar { border: 0; background: var(--primaria); color: var(--primaria-texto); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; }
+@media (max-width: 480px) { .tela-mini { left: 12px; bottom: 84px; } }
