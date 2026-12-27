@@ -1,5 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import IconeNav from './IconesNav'
+
+// abas retráteis: só o ícone; a aba atual e a que está sob o mouse mostram o nome
+const ABAS = [
+  { to: '/', nome: 'Início', icone: 'inicio' },
+  { to: '/escolhidos', nome: 'Escolhidos', icone: 'escolhidos' },
+  { to: '/bestiario', nome: 'Bestiário', icone: 'bestiario' },
+  { to: '/cronicas', nome: 'Crônicas', icone: 'cronicas' },
+  { to: '/mapas', nome: 'Mapas', icone: 'mapas' },
+  { to: '/tabletop', nome: 'Tabletop', icone: 'tabletop' },
+  { to: '/celular', nome: 'Celular', icone: 'celular', admin: true },
+  { to: '/admin', nome: 'Painel', icone: 'painel', admin: true },
+  { to: '/estrelas', nome: 'Estrelas', icone: 'estrelas' },
+]
 import { Coroa, Estrela, Lua, Menu, Sol } from './Icones'
 import { useAuth } from '../lib/auth'
 import { configurado } from '../lib/supabase'
@@ -28,15 +42,12 @@ export default function Layout() {
         <div className="container">
           <Link to="/" className="marca"><Estrela tamanho={22} /> Neveris</Link>
           <nav className={`nav ${menuAberto ? 'aberto' : ''}`}>
-            <NavLink to="/" end>Início</NavLink>
-            <NavLink to="/escolhidos">Escolhidos</NavLink>
-            <NavLink to="/bestiario">Bestiário</NavLink>
-            <NavLink to="/cronicas">Crônicas</NavLink>
-            <NavLink to="/mapas">Mapas</NavLink>
-            <NavLink to="/tabletop">Tabletop</NavLink>
-            {admin && <NavLink to="/celular">Celular</NavLink>}
-            {admin && <NavLink to="/admin">Painel</NavLink>}
-            <NavLink to="/estrelas">Estrelas</NavLink>
+            {ABAS.filter((a) => !a.admin || admin).map((a) => (
+              <NavLink key={a.to} to={a.to} end={a.to === '/'} title={a.nome} aria-label={a.nome}>
+                <span className="nav-icone"><IconeNav nome={a.icone} /></span>
+                <span className="nav-rotulo">{a.nome}</span>
+              </NavLink>
+            ))}
           </nav>
           <div className="acoes-cabecalho">
             <button className="botao-icone" onClick={alternarTema}
