@@ -430,6 +430,14 @@ function TelaMini() {
   const arrasto = useRef(null)
 
   const setModo = (m) => { setModoBruto(m); gravarLocal('neveris-tela-modo', m) }
+  // na janela por cima de tudo, reduzir também encolhe a própria janela
+  const TAM_JANELA = { aberto: [330, 250], reduzido: [300, 64] }
+  function mudarTamanho(m, w = janela) {
+    const [l, a] = TAM_JANELA[m]
+    try { w?.resizeTo(l + (w.outerWidth - w.innerWidth), a + (w.outerHeight - w.innerHeight)) } catch { /* o navegador pode recusar */ }
+  }
+  function reduzir() { setModo('reduzido'); mudarTamanho('reduzido') }
+  function expandir() { setModo('aberto'); mudarTamanho('aberto') }
 
   // ESC mostra o painel de novo (no site ou na janela flutuante)
   useEffect(() => {
@@ -475,14 +483,15 @@ function TelaMini() {
 
   async function abrirPorCima() {
     try {
-      const w = await window.documentPictureInPicture.requestWindow({ width: 330, height: 250 })
+      const [l, a] = TAM_JANELA[modo === 'reduzido' ? 'reduzido' : 'aberto']
+      const w = await window.documentPictureInPicture.requestWindow({ width: l, height: a })
       copiarEstilos(w.document)
       w.document.documentElement.dataset.tema = document.documentElement.dataset.tema || 'escuro'
       w.document.title = 'Transmissão · Neveris'
       w.document.body.className = 'tela-janela-corpo'
       w.addEventListener('pagehide', () => setJanela(null))
       w.addEventListener('keydown', (e) => { if (e.key === 'Escape') setModo('aberto') })
-      setModo('aberto')
+      if (modo === 'invisivel') setModo('aberto')
       setJanela(w)
     } catch (e) {
       t.setErro('Não foi possível abrir a janela por cima de tudo: ' + (e?.message || e))
@@ -518,11 +527,11 @@ function TelaMini() {
   )
 
   let conteudo
-  if (modo === 'reduzido' && !janela) {
+  if (modo === 'reduzido') {
     conteudo = (
-      <div ref={painel} className="tela-mini oculto" style={estilo} {...alca}>
+      <div ref={janela ? undefined : painel} className={`tela-mini oculto ${janela ? 'na-janela' : ''}`} style={estilo} {...(janela ? {} : alca)}>
         <span className="tela-ao-vivo"><i /> Ao vivo</span><small>{pessoas}</small>
-        <button className="tela-mini-icone" onClick={() => setModo('aberto')} aria-label="Mostrar opções" title="Mostrar opções">▴</button>
+        <button className="tela-mini-icone" onClick={expandir} aria-label="Mostrar opções" title="Mostrar opções">▴</button>
         {botoesTopo}
       </div>
     )
@@ -533,7 +542,7 @@ function TelaMini() {
           <span className="tela-ao-vivo"><i /> Ao vivo</span>
           <small>{pessoas} · {som ? 'com som' : 'sem som'}</small>
           {botoesTopo}
-          {!janela && <button className="tela-mini-icone" onClick={() => setModo('reduzido')} aria-label="Reduzir" title="Reduzir">▾</button>}
+          <button className="tela-mini-icone" onClick={reduzir} aria-label="Reduzir" title="Reduzir">▾</button>
         </div>
         <div className="tela-mini-linha">
           <span>Imagem</span>

@@ -1433,3 +1433,4 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .tela-aviso-esc { position: fixed; z-index: 62; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px;
   background: var(--superficie); border: 1px solid var(--borda); box-shadow: 0 12px 30px rgba(0,0,0,.35); color: var(--texto-forte); font-size: .85rem; animation: mini-entra .25s ease-out; }
 .tela-aviso-esc kbd { font: inherit; font-weight: 800; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--borda); background: var(--fundo); }
+.tela-mini.oculto.na-janela { min-height: 100vh; padding: 0 12px; cursor: default; justify-content: flex-start; }
