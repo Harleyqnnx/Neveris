@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useLocation } from 'react-router-dom'
+import { useVoz } from './voz'
 import { supabase } from './supabase'
 import { useAuth } from './auth'
 
@@ -219,7 +221,7 @@ export function TelaProvider({ children }) {
     if (!podeComecar()) return
     const video = { frameRate: { ideal: 30 } }
     if (modo === 'tudo') {
-      const s = await capturar({ video, audio: { suppressLocalAudioPlayback: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' })
+      const s = await capturar({ video, audio: { suppressLocalAudioPlayback: false, restrictOwnAudio: true }, systemAudio: 'include', selfBrowserSurface: 'exclude' })
       if (s) comecar(s)
       return
     }
@@ -286,7 +288,7 @@ export function TelaProvider({ children }) {
       return
     }
     // todo o som do computador: o navegador só oferece com "Tela inteira", então a imagem também passa a ser a tela inteira
-    const s = await capturar({ video: { frameRate: { ideal: 30 } }, audio: { suppressLocalAudioPlayback: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' })
+    const s = await capturar({ video: { frameRate: { ideal: 30 } }, audio: { suppressLocalAudioPlayback: false, restrictOwnAudio: true }, systemAudio: 'include', selfBrowserSurface: 'exclude' })
     setTrocando(false)
     if (!s || !localRef.current) { s?.getTracks().forEach((t) => t.stop()); return }
     const som = s.getAudioTracks()[0]
@@ -429,6 +431,10 @@ function copiarEstilos(destino) {
 
 function TelaMini() {
   const t = useContext(Ctx)
+  const v = useVoz()
+  const local = useLocation()
+  // aparece transmitindo, ou na call fora do Tabletop
+  const ativo = Boolean(t?.transmitindo || (v?.naCall && local.pathname !== '/tabletop'))
   const [modo, setModoBruto] = useState(() => lerLocal('neveris-tela-modo', 'aberto')) // aberto | reduzido | invisivel
   const [pos, setPos] = useState(() => lerLocal('neveris-tela-pos', null)) // { x, y } em px a partir do canto superior esquerdo
   const [janela, setJanela] = useState(null) // janela "por cima de tudo"
@@ -455,7 +461,7 @@ function TelaMini() {
   }, [modo])
 
   // a transmissão acabou: fecha a janela flutuante
-  useEffect(() => { if (!t?.transmitindo && janela) janela.close() }, [t?.transmitindo, janela])
+  useEffect(() => { if (!ativo && janela) janela.close() }, [ativo, janela])
 
   // mantém o painel dentro da tela ao redimensionar
   useEffect(() => {
@@ -512,14 +518,24 @@ function TelaMini() {
     setTimeout(() => setAviso(false), 3500)
   }
 
-  if (!t?.transmitindo) return null
+  if (!ativo) return null
 
   if (modo === 'invisivel') {
     return aviso ? <div className="tela-aviso-esc" role="status">Painel invisível. Aperte <kbd>Esc</kbd> para mostrar.</div> : null
   }
 
   const som = t.local?.getAudioTracks().length > 0
-  const pessoas = t.assistindo === 1 ? '1 assistindo' : `${t.assistindo} assistindo`
+  const naCall = Object.keys(v?.pessoas || {}).length + 1
+  const pessoas = t.transmitindo
+    ? (t.assistindo === 1 ? '1 assistindo' : `${t.assistindo} assistindo`)
+    : `${naCall} na call`
+  const selo = t.transmitindo ? <span className="tela-ao-vivo"><i /> Ao vivo</span> : <span className="tela-ao-vivo voz"><i /> Call</span>
+  const botaoMic = v?.naCall && (
+    <button className={`tela-mini-icone ${v.mudo ? 'mudo' : ''} ${v.falando?.eu ? 'falando' : ''}`} onClick={v.alternarMudo}
+      aria-label={v.mudo ? 'Ligar o microfone' : 'Desligar o microfone'} title={v.mudo ? 'Ligar o microfone' : 'Desligar o microfone'}>
+      <IconeMic mudo={v.mudo} />
+    </button>
+  )
   const estilo = !janela && pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined
   const alca = { onPointerDown: comecarArrasto, onPointerMove: mover, onPointerUp: soltar, onPointerCancel: soltar }
 
@@ -537,7 +553,8 @@ function TelaMini() {
   if (modo === 'reduzido') {
     conteudo = (
       <div ref={janela ? undefined : painel} className={`tela-mini oculto ${janela ? 'na-janela' : ''}`} style={estilo} {...(janela ? {} : alca)}>
-        <span className="tela-ao-vivo"><i /> Ao vivo</span><small>{pessoas}</small>
+        {selo}<small>{pessoas}</small>
+        {botaoMic}
         <button className="tela-mini-icone" onClick={expandir} aria-label="Mostrar opções" title="Mostrar opções">▴</button>
         {botoesTopo}
       </div>
@@ -546,30 +563,51 @@ function TelaMini() {
     conteudo = (
       <div ref={janela ? undefined : painel} className={`tela-mini ${janela ? 'na-janela' : ''}`} style={estilo} role="region" aria-label="Opções da transmissão">
         <div className="tela-mini-topo" {...alca} title={janela ? undefined : 'Arraste para mover'}>
-          <span className="tela-ao-vivo"><i /> Ao vivo</span>
-          <small>{pessoas} · {som ? 'com som' : 'sem som'}</small>
+          {selo}
+          <small>{pessoas}{t.transmitindo ? ` · ${som ? 'com som' : 'sem som'}` : ''}</small>
           {botoesTopo}
           <button className="tela-mini-icone" onClick={reduzir} aria-label="Reduzir" title="Reduzir">▾</button>
         </div>
-        <div className="tela-mini-linha">
+        {t.transmitindo && <div className="tela-mini-linha">
           <span>Imagem</span>
           <button onClick={t.trocarTela} disabled={t.trocando}>Trocar tela</button>
-        </div>
-        <div className="tela-mini-linha">
+        </div>}
+        {t.transmitindo && <div className="tela-mini-linha">
           <span>Som</span>
           <div className="tela-mini-sons" role="group" aria-label="Som da transmissão">
             <button onClick={() => t.trocarSom('aba')} disabled={t.trocando} title="Só o som de uma aba do navegador">Aba</button>
             <button onClick={() => t.trocarSom('mudo')} disabled={t.trocando} className={som ? '' : 'ativo'} aria-pressed={!som}>Sem som</button>
-            <button onClick={() => t.trocarSom('tudo')} disabled={t.trocando} title="Todo o som do computador, inclusive o Discord">Computador</button>
+            <button onClick={() => t.trocarSom('tudo')} disabled={t.trocando} title="Todo o som do computador (a call do site não entra; o Discord, sim)">Computador</button>
           </div>
+        </div>}
+        <div className="tela-mini-linha">
+          <span>Voz</span>
+          {v?.naCall ? (
+            <div className="tela-mini-sons">
+              {botaoMic}
+              <button onClick={v.sair}>Sair da call</button>
+            </div>
+          ) : (
+            <button onClick={v?.entrar} disabled={v?.entrando}>{v?.entrando ? 'Abrindo…' : 'Entrar na call'}</button>
+          )}
         </div>
-        {t.erro && <p className="tela-mini-erro">{t.erro}</p>}
-        <div className="tela-mini-acoes">
+        {(t.erro || v?.erro) && <p className="tela-mini-erro">{t.erro || v.erro}</p>}
+        {t.transmitindo && <div className="tela-mini-acoes">
           <button className="tela-mini-parar" onClick={t.parar}>Parar transmissão</button>
-        </div>
+        </div>}
       </div>
     )
   }
 
   return janela ? createPortal(conteudo, janela.document.body) : conteudo
+}
+
+export function IconeMic({ mudo, tamanho = 14 }) {
+  return (
+    <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      {mudo && <path d="M4 4l16 16" />}
+    </svg>
+  )
 }

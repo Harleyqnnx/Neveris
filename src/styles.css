@@ -1434,3 +1434,28 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
   background: var(--superficie); border: 1px solid var(--borda); box-shadow: 0 12px 30px rgba(0,0,0,.35); color: var(--texto-forte); font-size: .85rem; animation: mini-entra .25s ease-out; }
 .tela-aviso-esc kbd { font: inherit; font-weight: 800; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--borda); background: var(--fundo); }
 .tela-mini.oculto.na-janela { min-height: 100vh; padding: 0 12px; cursor: default; justify-content: flex-start; }
+
+/* call de voz do Tabletop */
+.voz-secao { margin-bottom: 36px; }
+.voz-secao .tabletop-secao { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.tela-ao-vivo.voz { background: color-mix(in srgb, var(--primaria) 18%, transparent); color: var(--brilho); }
+.voz-caixa { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--superficie); }
+.voz-pessoas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.voz-pessoas li { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; background: var(--fundo); border: 1px solid var(--borda); transition: border-color .12s, box-shadow .12s; }
+.voz-pessoas li.falando { border-color: var(--primaria); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primaria) 30%, transparent); }
+.voz-pessoas li.voz-vazia { padding: 6px 12px; color: var(--texto-suave); font-size: .86rem; }
+.voz-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--superficie-2); color: var(--brilho); font-weight: 800; font-size: .85rem; }
+.voz-nome { font-size: .88rem; font-weight: 700; color: var(--texto-forte); }
+.voz-nome small { font-weight: 500; color: var(--texto-suave); }
+.voz-mudo { color: var(--destaque); display: grid; }
+.voz-entrar, .voz-controles { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.voz-entrar input { flex: 1 1 200px; max-width: 320px; }
+.voz-controles .botao { display: inline-flex; align-items: center; gap: 8px; }
+.voz-volume { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--brilho); }
+.voz-volume input { width: 120px; accent-color: var(--primaria); }
+.voz-filtros { margin: 0; font-size: .76rem; color: var(--texto-suave); }
+.voz-filtros span { text-decoration: line-through; opacity: .7; }
+.voz-filtros span.sim { text-decoration: none; opacity: 1; color: var(--texto); }
+.voz-filtros span.sim::before { content: '✓ '; color: var(--primaria); }
+.tela-mini-icone.mudo { color: var(--destaque); border-color: var(--destaque); }
+.tela-mini-icone.falando { border-color: var(--primaria); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primaria) 35%, transparent); }
