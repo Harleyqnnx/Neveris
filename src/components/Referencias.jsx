@@ -38,6 +38,49 @@ function JanelaReferencias({ personagem, onFechar }) {
   const [renomeando, setRenomeando] = useState(null) // { id, nome }
   const arquivo = useRef(null)
 
+  // ---------- histórico: o "voltar" do celular e o Esc sobem uma pasta; na raiz, fecham ----------
+  // cada nível (pasta aberta ou foto ampliada) é uma entrada no histórico do navegador
+  const nivel = useRef(0)
+  const fechado = useRef(false)
+  function empilhar(estado) {
+    nivel.current += 1
+    window.history.pushState({ ...(window.history.state || {}), neverisRef: { ...estado, nivel: nivel.current } }, '')
+  }
+  useEffect(() => {
+    empilhar({ pasta: null, vendo: null })
+    const voltar = () => {
+      const st = window.history.state?.neverisRef
+      if (!st) { nivel.current = 0; fechado.current = true; onFechar(); return }
+      nivel.current = st.nivel
+      setPastaId(st.pasta)
+      setVendo(st.vendo)
+    }
+    window.addEventListener('popstate', voltar)
+    return () => {
+      window.removeEventListener('popstate', voltar)
+      // fechou por outro caminho (×, clique fora): tira as entradas que sobraram
+      if (!fechado.current && nivel.current > 0) window.history.go(-nivel.current)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const abrirPasta = (id) => { setPastaId(id); setVendo(null); empilhar({ pasta: id, vendo: null }) }
+  const abrirMidia = (i) => { setVendo(i); empilhar({ pasta: pastaId, vendo: i }) }
+  const voltarUm = () => window.history.back()
+  // pelo caminho no topo: volta quantos níveis forem preciso
+  function irPara(id) {
+    if (id === pastaId) return
+    const alvo = id === null ? 1 : caminho.findIndex((p) => p.id === id) + 2
+    const passos = nivel.current - alvo
+    if (passos > 0) window.history.go(-passos)
+  }
+  function fechar() {
+    fechado.current = true
+    const n = nivel.current
+    nivel.current = 0
+    if (n > 0) window.history.go(-n)
+    else onFechar()
+  }
+
   const carregar = useCallback(async () => {
     const { data, error } = await supabase.from('referencias').select('*').eq('personagem_id', personagem.id).order('created_at')
     if (error) setErro('Não foi possível carregar as referências: ' + error.message)
@@ -83,16 +126,16 @@ function JanelaReferencias({ personagem, onFechar }) {
   useEffect(() => {
     const tecla = (e) => {
       if (vendo !== null) {
-        if (e.key === 'Escape') setVendo(null)
+        if (e.key === 'Escape') voltarUm()
         if (e.key === 'ArrowRight') setVendo((v) => (v + 1) % midias.length)
         if (e.key === 'ArrowLeft') setVendo((v) => (v - 1 + midias.length) % midias.length)
         return
       }
-      if (e.key === 'Escape' && novaPasta === null && !renomeando) onFechar()
+      if (e.key === 'Escape' && novaPasta === null && !renomeando) voltarUm()
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [vendo, midias.length, novaPasta, renomeando, onFechar])
+  }, [vendo, midias.length, novaPasta, renomeando]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- ações do admin ----------
   async function adicionar(arquivos) {
@@ -162,7 +205,7 @@ function JanelaReferencias({ personagem, onFechar }) {
     if (caminhos.length) supabase.storage.from('neveris').remove(caminhos).catch(() => {})
     const ids = new Set(apagar.map((i) => i.id))
     setItens((a) => a.filter((i) => !ids.has(i.id)))
-    setVendo(null)
+    if (vendo !== null) voltarUm()
   }
 
   // colar (Ctrl+V) e arrastar arquivos para dentro da janela
@@ -180,7 +223,7 @@ function JanelaReferencias({ personagem, onFechar }) {
   const atualMidia = vendo !== null ? midias[vendo] : null
 
   return createPortal(
-    <div className="ref-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar() }}>
+    <div className="ref-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) fechar() }}>
       <div
         className={`ref-janela ${soltando ? 'soltando' : ''}`} role="dialog" aria-modal="true" aria-label={`Referências de ${personagem.nome}`}
         onDragOver={admin ? (e) => { e.preventDefault(); setSoltando(true) } : undefined}
@@ -191,9 +234,9 @@ function JanelaReferencias({ personagem, onFechar }) {
           <div className="ref-titulo">
             <span className="rotulo-mini">Referências</span>
             <nav className="ref-caminho" aria-label="Pastas">
-              <button onClick={() => setPastaId(null)} className={pastaId ? '' : 'atual'}>{personagem.nome}</button>
+              <button onClick={() => irPara(null)} className={pastaId ? '' : 'atual'}>{personagem.nome}</button>
               {caminho.map((p) => (
-                <span key={p.id}><i>›</i><button onClick={() => setPastaId(p.id)} className={p.id === pastaId ? 'atual' : ''}>{p.nome}</button></span>
+                <span key={p.id}><i>›</i><button onClick={() => irPara(p.id)} className={p.id === pastaId ? 'atual' : ''}>{p.nome}</button></span>
               ))}
             </nav>
           </div>
@@ -206,7 +249,7 @@ function JanelaReferencias({ personagem, onFechar }) {
                   onChange={(e) => { adicionar(e.target.files); e.target.value = '' }} />
               </>
             )}
-            <button className="ref-fechar" onClick={onFechar} aria-label="Fechar">×</button>
+            <button className="ref-fechar" onClick={fechar} aria-label="Fechar">×</button>
           </div>
         </header>
 
@@ -229,7 +272,7 @@ function JanelaReferencias({ personagem, onFechar }) {
                 const subs = filhos(p.id).filter((i) => i.tipo === 'pasta').length
                 return (
                   <div key={p.id} className="ref-pasta">
-                    <button className="ref-pasta-abrir" onClick={() => setPastaId(p.id)}>
+                    <button className="ref-pasta-abrir" onClick={() => abrirPasta(p.id)}>
                       <span className={`ref-pasta-capa ${capa ? '' : 'vazia'}`}>
                         {capa ? (capa.tipo === 'video' ? <video src={capa.url} muted preload="metadata" /> : <img src={capa.url} alt="" loading="lazy" />) : <IconePasta />}
                       </span>
@@ -262,7 +305,7 @@ function JanelaReferencias({ personagem, onFechar }) {
             <Mosaico larguraMin={190} espaco={12}>
               {midias.map((m, i) => (
                 <div key={m.id} className="ref-midia">
-                  <button className="ref-midia-abrir" onClick={() => setVendo(i)} aria-label={`Abrir ${m.nome || 'referência'}`}>
+                  <button className="ref-midia-abrir" onClick={() => abrirMidia(i)} aria-label={`Abrir ${m.nome || 'referência'}`}>
                     {m.tipo === 'video'
                       ? <><video src={m.url} muted preload="metadata" playsInline /><span className="ref-play" aria-hidden="true">▶</span></>
                       : <img src={m.url} alt={m.nome || ''} loading="lazy" />}
@@ -289,7 +332,7 @@ function JanelaReferencias({ personagem, onFechar }) {
         {admin && soltando && <div className="ref-soltar">Solte para adicionar {caminho.length ? `em "${caminho.at(-1).nome}"` : 'aqui'}</div>}
 
         {atualMidia && (
-          <div className="ref-visor" onMouseDown={(e) => { if (e.target === e.currentTarget) setVendo(null) }}>
+          <div className="ref-visor" onMouseDown={(e) => { if (e.target === e.currentTarget) voltarUm() }}>
             {atualMidia.tipo === 'video'
               ? <video key={atualMidia.id} src={atualMidia.url} controls autoPlay playsInline />
               : <img key={atualMidia.id} src={atualMidia.url} alt={atualMidia.nome || ''} />}
@@ -303,7 +346,7 @@ function JanelaReferencias({ personagem, onFechar }) {
               <span>{vendo + 1} / {midias.length}</span>
               <a href={atualMidia.url} target="_blank" rel="noreferrer">Abrir original</a>
               {admin && <button onClick={() => remover(atualMidia)}>Remover</button>}
-              <button onClick={() => setVendo(null)} aria-label="Fechar">×</button>
+              <button onClick={voltarUm} aria-label="Fechar">×</button>
             </div>
           </div>
         )}
