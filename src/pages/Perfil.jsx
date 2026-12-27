@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BotaoReferencias } from '../components/Referencias'
 import { Link, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { Estrela } from '../components/Icones'
@@ -88,9 +89,15 @@ export default function Perfil() {
             ? <div className="texto-longo"><ReactMarkdown>{p.historia}</ReactMarkdown></div>
             : <p className="suave">A história deste personagem ainda não foi escrita.</p>}
 
+          {/* Artes + botão das Referências (só nas fichas de Escolhidos) */}
+          {(p.imagens?.length > 0 || p.tipo === 'escolhido') && (
+            <div className="artes-topo">
+              {p.imagens?.length > 0 ? <h3>Artes</h3> : <span />}
+              {p.tipo === 'escolhido' && <BotaoReferencias personagem={p} />}
+            </div>
+          )}
           {p.imagens?.length > 0 && (
             <>
-              <h3 style={{ marginTop: '2em' }}>Artes</h3>
               <div className="galeria-extra">
                 {p.imagens.map((url) => (
                   <button key={url} onClick={() => setAmpliada(url)} aria-label="Ampliar imagem">
