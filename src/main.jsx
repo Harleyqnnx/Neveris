@@ -42,12 +42,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="/cronicas" element={<Cronicas />} />
             <Route path="/cronicas/:slug" element={<Leitura />} />
             <Route path="/mapas" element={<Mapas />} />
-            <Route path="/tabletop" element={<Tabletop />} />
-            <Route path="/dados" element={<Navigate to="/tabletop" replace />} />
             <Route path="/mapas/:slug" element={<Mapa />} />
             <Route path="/estrelas" element={<Estrelas />} />
             <Route path="/entrar" element={<Entrar />} />
             <Route element={<RotaAdmin />}>
+              {/* Tabletop: só para admins */}
+              <Route path="/tabletop" element={<Tabletop />} />
+              <Route path="/dados" element={<Navigate to="/tabletop" replace />} />
               <Route path="/admin" element={<Painel />} />
               <Route path="/celular" element={<Celular />} />
               <Route path="/admin/personagem/:id" element={<EditarPersonagem />} />

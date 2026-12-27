@@ -9,7 +9,7 @@ const ABAS = [
   { to: '/bestiario', nome: 'Bestiário', icone: 'bestiario' },
   { to: '/cronicas', nome: 'Crônicas', icone: 'cronicas' },
   { to: '/mapas', nome: 'Mapas', icone: 'mapas' },
-  { to: '/tabletop', nome: 'Tabletop', icone: 'tabletop' },
+  { to: '/tabletop', nome: 'Tabletop', icone: 'tabletop', admin: true },
   { to: '/celular', nome: 'Celular', icone: 'celular', admin: true },
   { to: '/admin', nome: 'Painel', icone: 'painel', admin: true },
   { to: '/estrelas', nome: 'Estrelas', icone: 'estrelas' },
