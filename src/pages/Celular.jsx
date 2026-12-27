@@ -54,7 +54,7 @@ function Entrada({ config, setConfig, historias }) {
   const passo = !config.modo ? 1 : !historia ? 2 : 3
   const mestre = config.modo === 'mestre'
   const opcoes = historia
-    ? historia.personagens.filter((p) => p.tipo === (mestre ? 'personagem' : 'escolhido'))
+    ? (mestre ? historia.personagens : historia.personagens.filter((p) => p.tipo === 'escolhido'))
     : []
 
   return (
@@ -74,7 +74,7 @@ function Entrada({ config, setConfig, historias }) {
             </button>
             <button className="entrada-lado" onClick={() => setConfig({ ...CONFIG_VAZIA, modo: 'mestre' })}>
               <strong>Mestre</strong>
-              <small>Recebe as mensagens e responde como um personagem da história.</small>
+              <small>Usa qualquer personagem ou Escolhido da história e faz eles conversarem entre si.</small>
             </button>
           </div>
         </>
@@ -109,11 +109,11 @@ function Entrada({ config, setConfig, historias }) {
           <button className="entrada-voltar" onClick={() => setConfig({ ...config, historiaId: null, euId: null })}>← {historia.titulo}</button>
           <h2>{mestre ? 'Responder como quem?' : 'Qual Escolhido?'}</h2>
           <p className="suave">{mestre
-            ? 'Personagens (do mestre) vinculados à história. Você recebe as mensagens enviadas a ele e responde por ele.'
+            ? 'Todos os personagens e Escolhidos vinculados à história. Você escreve como quem escolher e pode trocar a qualquer momento.'
             : 'Você vai conversar com os outros personagens desta história.'}</p>
           {opcoes.length === 0 ? (
             <div className="aviso" style={{ textAlign: 'left' }}>
-              {mestre ? 'Nenhum personagem do mestre está vinculado a esta história.' : 'Nenhum Escolhido está vinculado a esta história.'}{' '}
+              {mestre ? 'Nenhum personagem está vinculado a esta história.' : 'Nenhum Escolhido está vinculado a esta história.'}{' '}
               Abra a crônica no Painel e marque os personagens em “Personagens nesta crônica”.
               <div style={{ marginTop: 10 }}><Link to={`/admin/cronica/${historia.id}`} className="botao pequeno">Editar “{historia.titulo}”</Link></div>
             </div>
@@ -194,7 +194,9 @@ export default function Celular() {
   // mestre só usa fichas "Personagem" do Bestiário; jogador só usa Escolhidos
   const fichasMestre = historia?.personagens.filter((p) => p.tipo === 'personagem') || []
   const fichasJogador = historia?.personagens.filter((p) => p.tipo === 'escolhido') || []
-  const eu = (mestre ? fichasMestre : fichasJogador).find((p) => p.id === config.euId)
+  // o mestre pode ser qualquer um da história: personagens e Escolhidos
+  const personasMestre = historia?.personagens || []
+  const eu = (mestre ? personasMestre : fichasJogador).find((p) => p.id === config.euId)
   const pronto = Boolean(config.modo && historia && eu)
 
   // se a história ou o personagem deixarem de existir, volta para a escolha
@@ -440,8 +442,9 @@ export default function Celular() {
     setRespondendo(null)
     setMensagens((lista) => (lista.some((x) => x.id === msg.id) ? lista : [...lista, msg]))
     await marcarVisto(conversa.id, ladoVisto(meuLado))
-    // entre personagens do mestre, quem recebe "já viu": sem aviso de não lida
-    if (entreMeusPersonagens(conversa)) await marcarVisto(conversa.id, ladoVisto(meuLado === 'contato' ? 'jogador' : 'contato'))
+    // só o jogador de um Escolhido recebe aviso; o lado que é do próprio mestre já conta como visto
+    const outroLado = meuLado === 'contato' ? 'jogador' : 'contato'
+    if (!(geraAviso(conversa) && outroLado === 'jogador')) await marcarVisto(conversa.id, ladoVisto(outroLado))
     carregarConversas()
   }
 
@@ -541,17 +544,19 @@ export default function Celular() {
   const conversasMestre = mestre && eu
     ? conversas.filter((c) =>
         (c.contato_id === eu.id && ehDaHistoria(c.remetente_personagem_id))
-        || (c.remetente_personagem_id === eu.id && fichasMestre.some((p) => p.id === c.contato_id)))
+        || (c.remetente_personagem_id === eu.id && ehDaHistoria(c.contato_id)))
       .map((c) => ({ c, outro: porId(c.contato_id === eu.id ? c.remetente_personagem_id : c.contato_id) }))
       .filter(({ outro: o }) => o && (!termo || o.nome.toLowerCase().includes(termo) || (apelidos[o.id] || '').toLowerCase().includes(termo)))
     : []
   const listaConversas = mestre ? conversasMestre : conversasJogador
 
-  // conversa entre dois personagens do mestre (nenhum Escolhido)
-  const entreMeusPersonagens = (c) => fichasMestre.some((p) => p.id === c.contato_id) && fichasMestre.some((p) => p.id === c.remetente_personagem_id)
+  // só gera aviso a conversa de um Escolhido (jogador) com um personagem do mestre;
+  // as que o mestre faz entre personagens, ou entre Escolhidos, não avisam ninguém
+  const ehNpc = (id) => fichasMestre.some((p) => p.id === id)
+  const geraAviso = (c) => ehNpc(c.contato_id) && fichasJogador.some((p) => p.id === c.remetente_personagem_id)
 
   // botão "+": jogador escolhe um personagem do mestre; o mestre escolhe um Escolhido ou outro personagem dele
-  const opcoesNova = mestre ? fichasJogador : fichasMestre
+  const opcoesNova = mestre ? fichasJogador.filter((p) => p.id !== eu?.id) : fichasMestre
   const outrosPersonagens = mestre ? fichasMestre.filter((p) => p.id !== eu?.id) : []
   function conversaCom(p) {
     return mestre
@@ -569,8 +574,9 @@ export default function Celular() {
     const c = conversaCom(p)
     if (c) return abrirConversa(c, p)
     if (!mestre) return abrir(p, null, eu)
-    // com um Escolhido, o personagem do mestre é o contato; entre personagens, quem começa escreve para o outro
-    if (p.tipo === 'escolhido') abrir(eu, null, p)
+    // personagem do mestre com um Escolhido: o personagem é o contato (o jogador vê a conversa);
+    // nos outros casos, quem começa escreve para o outro
+    if (p.tipo === 'escolhido' && eu.tipo !== 'escolhido') abrir(eu, null, p)
     else abrir(p, null, eu)
   }
 
@@ -578,7 +584,7 @@ export default function Celular() {
   const naoLidasPorPersonagem = {}
   for (const c of conversas) {
     // conversa entre personagens do próprio mestre não gera aviso
-    if (entreMeusPersonagens(c)) continue
+    if (!geraAviso(c)) continue
     naoLidasPorPersonagem[c.contato_id] = (naoLidasPorPersonagem[c.contato_id] || 0) + (naoLidas[c.id]?.mestre || 0)
   }
 
@@ -654,7 +660,7 @@ export default function Celular() {
                     {listaConversas.map(({ c, outro: o }) => {
                       const ult = c.mensagens?.[0]
                       const meuLadoAqui = ladoDe(config.modo, eu.id, c.contato_id)
-                      const n = entreMeusPersonagens(c) ? 0 : naoLidas[c.id]?.[ladoVisto(meuLadoAqui)]
+                      const n = mestre && !(geraAviso(c) && meuLadoAqui === 'contato') ? 0 : naoLidas[c.id]?.[ladoVisto(meuLadoAqui)]
                       const entrePersonagens = mestre && o.tipo !== 'escolhido'
                       return (
                         <button key={c.id} className="app-item" onClick={() => abrirConversa(c, o)}>
@@ -687,12 +693,12 @@ export default function Celular() {
                       <div className="app-folha-lista">
                         {mestre && <span className="app-folha-grupo">Escolhidos</span>}
                         {opcoesNova.length === 0 && (
-                          <div className="app-vazio">{mestre ? 'Nenhum Escolhido vinculado a esta história.' : 'Nenhum personagem vinculado a esta história.'}</div>
+                          <div className="app-vazio">{mestre ? 'Nenhum outro Escolhido vinculado a esta história.' : 'Nenhum personagem vinculado a esta história.'}</div>
                         )}
                         {[...opcoesNova, ...(mestre ? [{ grupo: true, id: '__grupo' }] : []), ...outrosPersonagens].map((p) => p.grupo ? (
                           <span key={p.id} className="app-folha-grupo">
-                            Seus outros personagens
-                            {outrosPersonagens.length === 0 && <small>Vincule outro personagem a esta história para eles conversarem.</small>}
+                            Personagens
+                            {outrosPersonagens.length === 0 && <small>Nenhum outro personagem vinculado a esta história.</small>}
                           </span>
                         ) : (
                           <button key={p.id} className="app-item" onClick={() => iniciarCom(p)}>
@@ -743,14 +749,14 @@ export default function Celular() {
                           {msgPerfil && <small className="perfil-cel-msg">{msgPerfil}</small>}
                         </form>
 
-                        {mestre && fichasMestre.length > 1 && (
+                        {mestre && personasMestre.length > 1 && (
                           <div className="perfil-cel-personas">
                             <span className="rotulo-mini">Responder como</span>
-                            {fichasMestre.map((p) => (
+                            {[...fichasJogador, ...fichasMestre].map((p) => (
                               <button key={p.id} className={`persona ${p.id === eu.id ? 'ativa' : ''}`}
                                 onClick={() => { setConfig({ ...config, euId: p.id }) }}>
                                 <Avatar p={p} tamanho={30} />
-                                <span className="persona-nome">{nomeChat(p)}{apelidos[p.id] && <small> · {p.nome}</small>}</span>
+                                <span className="persona-nome">{nomeChat(p)}{apelidos[p.id] && <small> · {p.nome}</small>}{p.tipo === 'escolhido' && <small className="persona-tipo"> · Escolhido</small>}</span>
                                 {naoLidasPorPersonagem[p.id] > 0 && <span className="app-badge">{naoLidasPorPersonagem[p.id]}</span>}
                               </button>
                             ))}
