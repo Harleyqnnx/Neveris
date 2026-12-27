@@ -1459,3 +1459,27 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .voz-filtros span.sim::before { content: '✓ '; color: var(--primaria); }
 .tela-mini-icone.mudo { color: var(--destaque); border-color: var(--destaque); }
 .tela-mini-icone.falando { border-color: var(--primaria); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primaria) 35%, transparent); }
+
+/* call compacta */
+.voz-secao { margin-bottom: 26px; }
+.voz-caixa { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 999px; }
+.voz-pessoas { gap: 6px; }
+.voz-pessoas li { gap: 6px; padding: 3px 10px 3px 3px; }
+.voz-pessoas li.falando { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primaria) 35%, transparent); }
+.voz-pessoas li.voz-vazia { padding: 4px 10px; font-size: .8rem; border-style: dashed; }
+.voz-avatar { width: 24px; height: 24px; font-size: .72rem; }
+.voz-nome { font-size: .8rem; }
+.voz-entrar { gap: 6px; flex-wrap: nowrap; }
+.voz-entrar input { width: 150px; flex: 0 1 150px; padding: 7px 12px; font-size: .85rem; border-radius: 999px; }
+.voz-controles { gap: 8px; flex-wrap: nowrap; }
+.voz-icone { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-forte); display: grid; place-items: center; cursor: pointer; }
+.voz-icone:hover { border-color: var(--primaria); }
+.voz-icone.mudo { background: var(--destaque); border-color: var(--destaque); color: #fff; }
+input.voz-volume { display: block; width: 90px; accent-color: var(--primaria); margin: 0; }
+.voz-sair { border: 1px solid var(--borda); background: none; color: var(--texto-forte); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.voz-sair:hover { border-color: var(--destaque); color: var(--destaque); }
+@media (max-width: 560px) { .voz-caixa { border-radius: 18px; } }
+
+.tela-volume { display: flex; align-items: center; gap: 6px; color: #f6ecdd; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.tela-volume input { width: 100px; accent-color: var(--primaria); margin: 0; }
+.voz-pessoas li.eu .voz-avatar { background: var(--primaria); color: var(--primaria-texto); }

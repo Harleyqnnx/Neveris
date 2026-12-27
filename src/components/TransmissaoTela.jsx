@@ -8,6 +8,14 @@ export default function TransmissaoTela() {
   const video = useRef(null)
   const caixa = useRef(null)
   const [mudo, setMudo] = useState(true)
+  // volume da transmissão só para quem assiste, guardado neste aparelho
+  const [volume, setVolumeBruto] = useState(() => { try { return Number(localStorage.getItem('neveris-tela-volume') ?? 1) } catch { return 1 } })
+  function setVolume(x) {
+    setVolumeBruto(x)
+    if (video.current) video.current.volume = x
+    if (x > 0 && mudo) { video.current.muted = false; setMudo(false) }
+    try { localStorage.setItem('neveris-tela-volume', String(x)) } catch { /* sem armazenamento */ }
+  }
 
   // enquanto o Tabletop está aberto, este aparelho quer assistir
   useEffect(() => t.abrirVisor(), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -19,8 +27,9 @@ export default function TransmissaoTela() {
     const v = video.current
     if (!v) return
     if (v.srcObject !== fluxo) v.srcObject = fluxo || null
+    v.volume = volume
     if (fluxo) v.play?.().catch(() => {})
-  }, [fluxo])
+  }, [fluxo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setMudo(true) }, [t.remoto])
 
@@ -97,6 +106,12 @@ export default function TransmissaoTela() {
               {t.transmitindo && ` · ${t.local?.getAudioTracks().length ? 'com som' : 'sem som'}`}
             </span>
             {temSom && <button className="tela-botao" onClick={alternarSom}>{mudo ? 'Ativar som' : 'Tirar som'}</button>}
+            {temSom && (
+              <label className="tela-volume" title={`Volume da transmissão: ${Math.round((mudo ? 0 : volume) * 100)}%`}>
+                <span>Volume</span>
+                <input type="range" min="0" max="1" step="0.05" value={mudo ? 0 : volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Volume da transmissão" />
+              </label>
+            )}
             {fluxo && <button className="tela-botao" onClick={telaCheia}>Tela cheia</button>}
             {t.transmitindo && <button className="tela-botao parar" onClick={t.parar}>Parar transmissão</button>}
           </div>
