@@ -70,7 +70,7 @@ export default function TransmissaoTela() {
         <div className="tela-convite tela-passo2">
           <div className="tela-convite-texto">
             <strong>Passo 2: de qual aba vem o som?</strong>
-            <p>Escolha a aba com o som e deixe marcado <em>Compartilhar áudio da aba</em>.</p>
+            <p>A transmissão ainda não começou. Escolha a aba com o som e deixe marcado <em>Compartilhar áudio da aba</em>, ou comece sem som. Para o som, só vale uma aba: tela inteira e janelas são recusadas para o Discord não entrar.</p>
           </div>
           <div className="tela-passo2-botoes">
             <button className="botao" onClick={t.escolherSomAba}>Escolher a aba do som</button>

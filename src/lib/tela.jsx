@@ -236,11 +236,17 @@ export function TelaProvider({ children }) {
       video: true, audio: { suppressLocalAudioPlayback: false },
       preferCurrentTab: false, selfBrowserSurface: 'exclude', systemAudio: 'exclude', monitorTypeSurfaces: 'exclude', surfaceSwitching: 'exclude',
     }).then((aba) => {
-      if (!aba) return null
+      if (!aba) return null // cancelou
       const som = aba.getAudioTracks()[0]
+      const origem = aba.getVideoTracks()[0]?.getSettings?.().displaySurface // browser = aba; monitor/window = tela inteira ou janela
       aba.getVideoTracks().forEach((t) => t.stop()) // da aba só fica o som
-      if (!som) setErro('Essa aba veio sem som. Escolha de novo e deixe marcada a opção "Compartilhar áudio da aba".')
-      return som || null
+      // trava: som da tela inteira ou de uma janela traz tudo (inclusive o Discord)
+      if (som && origem && origem !== 'browser') {
+        som.stop()
+        setErro('Isso traria todo o som do computador, inclusive o Discord. Para o som, escolha uma aba do navegador (na guia "Aba do Chrome").')
+        return 'recusado'
+      }
+      return som || 'sem-som'
     })
   }
 
@@ -248,10 +254,11 @@ export function TelaProvider({ children }) {
     const ep = etapaRef.current
     if (!ep) return
     const som = await pedirAba()
-    if (!som) return
-    const sons = [som]
+    if (!som || som === 'recusado') return
     etapaRef.current = null; setEtapa(null)
-    const s = new MediaStream([...ep.video.getVideoTracks(), ...sons])
+    // aba sem som marcado: começa sem som mesmo, e o som pode ser escolhido depois pelo painel
+    if (som === 'sem-som') setErro('A aba veio sem som, então a transmissão começou sem som. Para pôr som, use "Aba" no painel e marque "Compartilhar áudio da aba".')
+    const s = new MediaStream([...ep.video.getVideoTracks(), ...(som === 'sem-som' ? [] : [som])])
     // se a aba do som for fechada, a imagem continua
     comecar(s)
   }
@@ -274,8 +281,8 @@ export function TelaProvider({ children }) {
     if (modo === 'aba') {
       const som = await pedirAba()
       setTrocando(false)
-      if (som && localRef.current) aplicarFaixas(undefined, som)
-      else som?.stop()
+      if (som === 'sem-som') setErro('Essa aba veio sem som. Marque "Compartilhar áudio da aba" ao escolher.')
+      if (som instanceof MediaStreamTrack) { if (localRef.current) aplicarFaixas(undefined, som); else som.stop() }
       return
     }
     // todo o som do computador: o navegador só oferece com "Tela inteira", então a imagem também passa a ser a tela inteira
