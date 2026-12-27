@@ -1514,3 +1514,6 @@ input.voz-volume { display: block; width: 90px; accent-color: var(--primaria); m
   .cabecalho .nav { margin-left: 0; justify-self: center; }
   .cabecalho .acoes-cabecalho { justify-self: end; }
 }
+.voz-entrar input { background: var(--fundo); color: var(--texto-forte); border: 0; outline: none; box-shadow: none; }
+.voz-entrar input::placeholder { color: var(--texto-suave); }
+.voz-entrar input:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primaria) 45%, transparent); }
