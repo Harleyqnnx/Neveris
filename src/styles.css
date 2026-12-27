@@ -1391,3 +1391,15 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .tela-mini-texto strong { font-size: .88rem; color: var(--texto-forte); }
 .tela-mini-texto small { font-size: .74rem; color: var(--texto-suave); }
 @media (max-width: 480px) { .tela-mini { left: 12px; bottom: 84px; } }
+.tela-convite { flex-direction: column; align-items: stretch; }
+.tela-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.tela-opcao { position: relative; display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--borda);
+  background: var(--fundo); color: var(--texto); font: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
+.tela-opcao:hover { border-color: var(--primaria); transform: translateY(-2px); }
+.tela-opcao strong { color: var(--texto-forte); font-size: .95rem; }
+.tela-opcao:has(.tela-recomendado) strong { padding-right: 96px; }
+.tela-opcao small { color: var(--texto-suave); font-size: .82rem; line-height: 1.45; }
+.tela-recomendado { position: absolute; top: 14px; right: 14px; font-size: .6rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--primaria-texto); background: var(--primaria); padding: 3px 8px; border-radius: 999px; }
+.tela-passo2 { border-style: solid; border-color: var(--primaria); }
+.tela-passo2-botoes { display: flex; gap: 10px; flex-wrap: wrap; }

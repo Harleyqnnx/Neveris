@@ -147,29 +147,91 @@ export function TelaProvider({ children }) {
     enviar({ tipo: 'fim' })
   }, [enviar, fecharConexao])
 
-  async function iniciar() {
+  // Som da transmissão:
+  //  'tudo' – tela e som do computador inteiro (entra tudo, inclusive chamadas do Discord)
+  //  'aba'  – tela sem som + o som de UMA aba do navegador, escolhida num segundo passo
+  //  'mudo' – só a imagem
+  const [etapa, setEtapa] = useState(null) // { video } enquanto espera escolher a aba do som
+  const etapaRef = useRef(null)
+
+  function podeComecar() {
     setErro('')
     if (!navigator.mediaDevices?.getDisplayMedia) {
       setErro('Este navegador não consegue transmitir a tela. Use o Chrome, o Edge ou o Firefox num computador.')
-      return
+      return false
     }
     if (aoVivoRef.current && Date.now() - aoVivoRef.current.visto < VALIDADE) {
       setErro('Já tem uma tela sendo transmitida. Espere ela terminar.')
-      return
+      return false
     }
-    let s
+    return true
+  }
+
+  async function capturar(opcoes) {
     try {
-      s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: true })
+      return await navigator.mediaDevices.getDisplayMedia(opcoes)
     } catch (e) {
-      if (e?.name !== 'NotAllowedError') setErro('Não foi possível capturar a tela: ' + (e?.message || e))
-      return
+      if (e?.name !== 'NotAllowedError') setErro('Não foi possível capturar: ' + (e?.message || e))
+      return null
     }
+  }
+
+  function comecar(s) {
     // ao clicar em "Parar compartilhamento" do navegador
     s.getVideoTracks()[0]?.addEventListener('ended', () => parar())
     fecharVer()
     localRef.current = s
     setLocal(s)
     avisarAoVivo()
+  }
+
+  async function iniciar(modo = 'tudo') {
+    if (!podeComecar()) return
+    const video = { frameRate: { ideal: 30 } }
+    if (modo === 'tudo') {
+      const s = await capturar({ video, audio: { suppressLocalAudioPlayback: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' })
+      if (s) comecar(s)
+      return
+    }
+    const s = await capturar({ video, audio: false, systemAudio: 'exclude', selfBrowserSurface: 'exclude' })
+    if (!s) return
+    if (modo === 'mudo') { comecar(s); return }
+    // passo 2 precisa de um novo clique (o navegador exige)
+    s.getVideoTracks()[0]?.addEventListener('ended', () => { if (etapaRef.current?.video === s) cancelarSom() })
+    etapaRef.current = { video: s }; setEtapa({ video: s })
+  }
+
+  async function escolherSomAba() {
+    const ep = etapaRef.current
+    if (!ep) return
+    const aba = await capturar({
+      video: true, audio: { suppressLocalAudioPlayback: false },
+      preferCurrentTab: false, selfBrowserSurface: 'exclude', systemAudio: 'exclude', monitorTypeSurfaces: 'exclude', surfaceSwitching: 'exclude',
+    })
+    if (!aba) return
+    const sons = aba.getAudioTracks()
+    aba.getVideoTracks().forEach((t) => t.stop()) // da aba só fica o som
+    if (!sons.length) {
+      setErro('Essa aba veio sem som. Escolha de novo e deixe marcada a opção "Compartilhar áudio da aba".')
+      return
+    }
+    etapaRef.current = null; setEtapa(null)
+    const s = new MediaStream([...ep.video.getVideoTracks(), ...sons])
+    // se a aba do som for fechada, a imagem continua
+    comecar(s)
+  }
+
+  function semSomAgora() {
+    const ep = etapaRef.current
+    if (!ep) return
+    etapaRef.current = null; setEtapa(null)
+    comecar(ep.video)
+  }
+
+  function cancelarSom() {
+    const ep = etapaRef.current
+    etapaRef.current = null; setEtapa(null)
+    ep?.video.getTracks().forEach((t) => t.stop())
   }
 
   // ---------- canal de recados ----------
@@ -259,6 +321,7 @@ export function TelaProvider({ children }) {
   const valor = {
     admin: admin && Boolean(sessao), local, transmitindo: Boolean(local), assistindo,
     aoVivo, remoto, conectando, erro, setErro, iniciar, parar, abrirVisor,
+    etapa, escolherSomAba, semSomAgora, cancelarSom,
   }
 
   return (
