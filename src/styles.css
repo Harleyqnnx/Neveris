@@ -1418,3 +1418,18 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .tela-mini-ver { font-size: .78rem; font-weight: 700; color: var(--texto-forte); align-self: center; margin-right: auto; }
 .tela-mini-parar { border: 0; background: var(--primaria); color: var(--primaria-texto); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; }
 @media (max-width: 480px) { .tela-mini { left: 12px; bottom: 84px; } }
+.tela-mini { touch-action: none; }
+.tela-mini-topo { cursor: grab; user-select: none; }
+.tela-mini-topo:active { cursor: grabbing; }
+.tela-mini.oculto { cursor: grab; user-select: none; }
+.tela-mini-icone { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-forte);
+  cursor: pointer; display: grid; place-items: center; font: inherit; font-size: .9rem; line-height: 1; padding: 0; }
+.tela-mini-icone:hover { border-color: var(--primaria); color: var(--primaria); }
+.tela-mini-ocultar { display: none; }
+/* dentro da janela que fica por cima de tudo */
+.tela-janela-corpo { margin: 0; background: var(--superficie); min-height: 100vh; }
+.tela-mini.na-janela { position: static; width: auto; border: 0; border-radius: 0; box-shadow: none; animation: none; min-height: 100vh; box-sizing: border-box; }
+.tela-mini.na-janela .tela-mini-topo { cursor: default; }
+.tela-aviso-esc { position: fixed; z-index: 62; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px;
+  background: var(--superficie); border: 1px solid var(--borda); box-shadow: 0 12px 30px rgba(0,0,0,.35); color: var(--texto-forte); font-size: .85rem; animation: mini-entra .25s ease-out; }
+.tela-aviso-esc kbd { font: inherit; font-weight: 800; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--borda); background: var(--fundo); }

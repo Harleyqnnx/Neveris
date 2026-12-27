@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { supabase } from './supabase'
 import { useAuth } from './auth'
 
@@ -398,46 +398,162 @@ export function TelaProvider({ children }) {
   )
 }
 
-// pop-up com as opções rápidas enquanto o mestre transmite (pode ser ocultado)
+// ---------- painel rápido da transmissão ----------
+// aberto, reduzido ou invisível (ESC traz de volta); pode ser arrastado e, no Chrome/Edge,
+// ir para uma janelinha que fica por cima de todos os programas.
+const lerLocal = (k, padrao) => { try { const v = localStorage.getItem(k); return v === null ? padrao : JSON.parse(v) } catch { return padrao } }
+const gravarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* sem armazenamento */ } }
+const temJanelaFlutuante = () => typeof window !== 'undefined' && 'documentPictureInPicture' in window
+
+function copiarEstilos(destino) {
+  for (const folha of document.styleSheets) {
+    try {
+      const st = destino.createElement('style')
+      st.textContent = [...folha.cssRules].map((r) => r.cssText).join('\n')
+      destino.head.appendChild(st)
+    } catch {
+      if (folha.href) {
+        const l = destino.createElement('link'); l.rel = 'stylesheet'; l.href = folha.href
+        destino.head.appendChild(l)
+      }
+    }
+  }
+}
+
 function TelaMini() {
   const t = useContext(Ctx)
-  const local = useLocation()
-  const [oculto, setOculto] = useState(() => { try { return localStorage.getItem('neveris-tela-oculta') === '1' } catch { return false } })
+  const [modo, setModoBruto] = useState(() => lerLocal('neveris-tela-modo', 'aberto')) // aberto | reduzido | invisivel
+  const [pos, setPos] = useState(() => lerLocal('neveris-tela-pos', null)) // { x, y } em px a partir do canto superior esquerdo
+  const [janela, setJanela] = useState(null) // janela "por cima de tudo"
+  const [aviso, setAviso] = useState(false)
+  const painel = useRef(null)
+  const arrasto = useRef(null)
+
+  const setModo = (m) => { setModoBruto(m); gravarLocal('neveris-tela-modo', m) }
+
+  // ESC mostra o painel de novo (no site ou na janela flutuante)
+  useEffect(() => {
+    if (modo !== 'invisivel') return
+    const tecla = (e) => { if (e.key === 'Escape') setModo('aberto') }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [modo])
+
+  // a transmissão acabou: fecha a janela flutuante
+  useEffect(() => { if (!t?.transmitindo && janela) janela.close() }, [t?.transmitindo, janela])
+
+  // mantém o painel dentro da tela ao redimensionar
+  useEffect(() => {
+    const ajustar = () => setPos((p) => (p ? limitarPos(p) : p))
+    window.addEventListener('resize', ajustar)
+    return () => window.removeEventListener('resize', ajustar)
+  }, [])
+
+  function limitarPos(p) {
+    const el = painel.current
+    const w = el?.offsetWidth || 320, h = el?.offsetHeight || 60
+    return { x: Math.min(Math.max(8, p.x), window.innerWidth - w - 8), y: Math.min(Math.max(8, p.y), window.innerHeight - h - 8) }
+  }
+
+  function comecarArrasto(e) {
+    if (janela || e.button !== 0 || e.target.closest('button, a')) return
+    const r = painel.current.getBoundingClientRect()
+    arrasto.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, moveu: false }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  function mover(e) {
+    const a = arrasto.current
+    if (!a) return
+    a.moveu = true
+    setPos(limitarPos({ x: e.clientX - a.dx, y: e.clientY - a.dy }))
+  }
+  function soltar() {
+    if (!arrasto.current) return
+    arrasto.current = null
+    setPos((p) => { if (p) gravarLocal('neveris-tela-pos', p); return p })
+  }
+
+  async function abrirPorCima() {
+    try {
+      const w = await window.documentPictureInPicture.requestWindow({ width: 330, height: 250 })
+      copiarEstilos(w.document)
+      w.document.documentElement.dataset.tema = document.documentElement.dataset.tema || 'escuro'
+      w.document.title = 'Transmissão · Neveris'
+      w.document.body.className = 'tela-janela-corpo'
+      w.addEventListener('pagehide', () => setJanela(null))
+      w.addEventListener('keydown', (e) => { if (e.key === 'Escape') setModo('aberto') })
+      setModo('aberto')
+      setJanela(w)
+    } catch (e) {
+      t.setErro('Não foi possível abrir a janela por cima de tudo: ' + (e?.message || e))
+    }
+  }
+
+  function ficarInvisivel() {
+    janela?.close()
+    setModo('invisivel')
+    setAviso(true)
+    setTimeout(() => setAviso(false), 3500)
+  }
+
   if (!t?.transmitindo) return null
-  const ocultar = (v) => { setOculto(v); try { localStorage.setItem('neveris-tela-oculta', v ? '1' : '0') } catch { /* sem armazenamento */ } }
+
+  if (modo === 'invisivel') {
+    return aviso ? <div className="tela-aviso-esc" role="status">Painel invisível. Aperte <kbd>Esc</kbd> para mostrar.</div> : null
+  }
+
   const som = t.local?.getAudioTracks().length > 0
   const pessoas = t.assistindo === 1 ? '1 assistindo' : `${t.assistindo} assistindo`
-  if (oculto) {
-    return (
-      <button className="tela-mini oculto" onClick={() => ocultar(false)} aria-label="Mostrar opções da transmissão" title="Mostrar opções da transmissão">
-        <span className="tela-ao-vivo"><i /> Ao vivo</span><small>{pessoas}</small><span aria-hidden="true">▴</span>
-      </button>
+  const estilo = !janela && pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined
+  const alca = { onPointerDown: comecarArrasto, onPointerMove: mover, onPointerUp: soltar, onPointerCancel: soltar }
+
+  const botoesTopo = (
+    <>
+      {!janela && temJanelaFlutuante() && (
+        <button className="tela-mini-icone" onClick={abrirPorCima} aria-label="Por cima de todos os programas" title="Por cima de todos os programas">⧉</button>
+      )}
+      {janela && <button className="tela-mini-icone" onClick={() => janela.close()} aria-label="Voltar para o site" title="Voltar para o site">↩</button>}
+      <button className="tela-mini-icone" onClick={ficarInvisivel} aria-label="Ficar invisível (Esc mostra de novo)" title="Ficar invisível (Esc mostra de novo)">◌</button>
+    </>
+  )
+
+  let conteudo
+  if (modo === 'reduzido' && !janela) {
+    conteudo = (
+      <div ref={painel} className="tela-mini oculto" style={estilo} {...alca}>
+        <span className="tela-ao-vivo"><i /> Ao vivo</span><small>{pessoas}</small>
+        <button className="tela-mini-icone" onClick={() => setModo('aberto')} aria-label="Mostrar opções" title="Mostrar opções">▴</button>
+        {botoesTopo}
+      </div>
     )
-  }
-  return (
-    <div className="tela-mini" role="region" aria-label="Opções da transmissão">
-      <div className="tela-mini-topo">
-        <span className="tela-ao-vivo"><i /> Ao vivo</span>
-        <small>{pessoas} · {som ? 'com som' : 'sem som'}</small>
-        <button className="tela-mini-ocultar" onClick={() => ocultar(true)} aria-label="Ocultar" title="Ocultar">▾</button>
-      </div>
-      <div className="tela-mini-linha">
-        <span>Imagem</span>
-        <button onClick={t.trocarTela} disabled={t.trocando}>Trocar tela</button>
-      </div>
-      <div className="tela-mini-linha">
-        <span>Som</span>
-        <div className="tela-mini-sons" role="group" aria-label="Som da transmissão">
-          <button onClick={() => t.trocarSom('aba')} disabled={t.trocando} title="Só o som de uma aba do navegador">Aba</button>
-          <button onClick={() => t.trocarSom('mudo')} disabled={t.trocando} className={som ? '' : 'ativo'} aria-pressed={!som}>Sem som</button>
-          <button onClick={() => t.trocarSom('tudo')} disabled={t.trocando} title="Todo o som do computador, inclusive o Discord">Computador</button>
+  } else {
+    conteudo = (
+      <div ref={janela ? undefined : painel} className={`tela-mini ${janela ? 'na-janela' : ''}`} style={estilo} role="region" aria-label="Opções da transmissão">
+        <div className="tela-mini-topo" {...alca} title={janela ? undefined : 'Arraste para mover'}>
+          <span className="tela-ao-vivo"><i /> Ao vivo</span>
+          <small>{pessoas} · {som ? 'com som' : 'sem som'}</small>
+          {botoesTopo}
+          {!janela && <button className="tela-mini-icone" onClick={() => setModo('reduzido')} aria-label="Reduzir" title="Reduzir">▾</button>}
+        </div>
+        <div className="tela-mini-linha">
+          <span>Imagem</span>
+          <button onClick={t.trocarTela} disabled={t.trocando}>Trocar tela</button>
+        </div>
+        <div className="tela-mini-linha">
+          <span>Som</span>
+          <div className="tela-mini-sons" role="group" aria-label="Som da transmissão">
+            <button onClick={() => t.trocarSom('aba')} disabled={t.trocando} title="Só o som de uma aba do navegador">Aba</button>
+            <button onClick={() => t.trocarSom('mudo')} disabled={t.trocando} className={som ? '' : 'ativo'} aria-pressed={!som}>Sem som</button>
+            <button onClick={() => t.trocarSom('tudo')} disabled={t.trocando} title="Todo o som do computador, inclusive o Discord">Computador</button>
+          </div>
+        </div>
+        {t.erro && <p className="tela-mini-erro">{t.erro}</p>}
+        <div className="tela-mini-acoes">
+          <button className="tela-mini-parar" onClick={t.parar}>Parar transmissão</button>
         </div>
       </div>
-      {t.erro && <p className="tela-mini-erro">{t.erro}</p>}
-      <div className="tela-mini-acoes">
-        {local.pathname !== '/tabletop' && <Link to="/tabletop" className="tela-mini-ver">Ver no Tabletop</Link>}
-        <button className="tela-mini-parar" onClick={t.parar}>Parar transmissão</button>
-      </div>
-    </div>
-  )
+    )
+  }
+
+  return janela ? createPortal(conteudo, janela.document.body) : conteudo
 }
