@@ -19,9 +19,6 @@ export function Vazio({ titulo, children }) {
 // livre: a imagem aparece inteira, no formato dela (Bestiário em mosaico, como nas crônicas)
 export function CartaoPersonagem({ p, mostrarPrivado, livre = false }) {
   const escolhido = p.tipo === 'escolhido'
-  const subtitulo = escolhido
-    ? [p.jogador && `Jogado por ${p.jogador}`, p.academia].filter(Boolean).join(' · ')
-    : [p.academia].filter(Boolean).join(' · ')
   return (
     <Link to={`/personagem/${p.slug}`} className={`cartao ${escolhido ? 'escolhido' : ''} ${livre ? 'livre' : ''}`}>
       <div className="cartao-imagem">
@@ -33,7 +30,8 @@ export function CartaoPersonagem({ p, mostrarPrivado, livre = false }) {
       </div>
       <div className="cartao-corpo">
         <h3>{p.nome}</h3>
-        <p>{p.epiteto || subtitulo || '\u00a0'}</p>
+        {/* só o título da ficha; sem título, nada embaixo do nome */}
+        {p.epiteto && <p>{p.epiteto}</p>}
         {p.tags?.length > 0 && (
           <div className="cartao-tags">
             {p.tags.slice(0, 3).map((tg) => <span key={tg.id} className="tag pequena">{tg.nome}</span>)}
