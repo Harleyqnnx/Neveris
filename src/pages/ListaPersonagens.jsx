@@ -17,7 +17,7 @@ const TEXTOS = {
     vazio: 'Nenhum Escolhido revelado ainda.',
     tipos: ['escolhido', 'personagem'],
     novos: [['escolhido', '+ Adicionar Escolhido'], ['personagem', '+ Adicionar personagem']],
-    busca: 'Buscar por nome, tag, academia, jogador…',
+    busca: 'Buscar por nome, tag, crônica, academia, jogador…',
     ordens: ['alfabetica', 'recentes', 'historias', 'tags'],
   },
   bestiario: {
@@ -27,7 +27,7 @@ const TEXTOS = {
     vazio: 'O bestiário ainda está vazio.',
     tipos: ['criatura', 'entidade'],
     novos: [['criatura', '+ Adicionar criatura'], ['entidade', '+ Adicionar entidade']],
-    busca: 'Buscar por nome ou resumo…',
+    busca: 'Buscar por nome, resumo ou crônica…',
     ordens: ['alfabetica', 'recentes', 'historias', 'tipo'],
   },
 }
@@ -49,13 +49,15 @@ export default function ListaPersonagens({ tipo }) {
     ...p,
     tags: (p.tags || []).map((x) => x.tag).filter(Boolean),
     historias: (p.cronica_personagens || []).map((x) => x.cronicas).filter((c) => c && c.categoria === 'historia'),
+    // todas as crônicas em que aparece (para a busca)
+    cronicas: (p.cronica_personagens || []).map((x) => x.cronicas).filter(Boolean),
   })), [dados])
 
   const lista = useMemo(() => {
     const termo = semAcento(busca.trim())
     return todos.filter((p) =>
       (filtro === 'todos' || p.tipo === filtro) &&
-      (!termo || [p.nome, p.epiteto, p.resumo, p.academia, p.jogador, ...p.tags.map((tg) => tg.nome)].some((v) => semAcento(v).includes(termo))))
+      (!termo || [p.nome, p.epiteto, p.resumo, p.academia, p.jogador, ...p.tags.map((tg) => tg.nome), ...p.cronicas.map((c) => c.titulo)].some((v) => semAcento(v).includes(termo))))
   }, [todos, filtro, busca])
 
   const ordemValida = t.ordens.includes(ordem) ? ordem : 'alfabetica'
