@@ -49,6 +49,7 @@ export default function Perfil() {
   const tags = (p.tags || []).map((x) => x.tag).filter(Boolean)
   const portadores = (p.portadores || []).map((x) => x.p).filter(Boolean)
 
+  const temReferencias = ['escolhido', 'personagem'].includes(p.tipo)
   return (
     <div className="container">
       <div className="perfil">
@@ -89,11 +90,11 @@ export default function Perfil() {
             ? <div className="texto-longo"><ReactMarkdown>{p.historia}</ReactMarkdown></div>
             : <p className="suave">A história deste personagem ainda não foi escrita.</p>}
 
-          {/* Artes + botão das Referências (só nas fichas de Escolhidos) */}
-          {(p.imagens?.length > 0 || p.tipo === 'escolhido') && (
+          {/* Artes + botão das Referências (em todas as fichas de Escolhidos e personagens) */}
+          {(p.imagens?.length > 0 || temReferencias) && (
             <div className="artes-topo">
               {p.imagens?.length > 0 ? <h3>Artes</h3> : <span />}
-              {p.tipo === 'escolhido' && <BotaoReferencias personagem={p} />}
+              {temReferencias && <BotaoReferencias personagem={p} />}
             </div>
           )}
           {p.imagens?.length > 0 && (
