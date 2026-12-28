@@ -197,17 +197,23 @@ export function TrilhaProvider({ children }) {
     const indiceAtual = p.getPlaylistIndex?.()
     if (listaCarregada.current !== est.list_id) {
       listaCarregada.current = est.list_id
+      // se a lista nova não carregar, o player continuaria na antiga: para antes e confere depois
+      const antes = (p.getPlaylist?.() || []).join(',')
+      p.stopVideo?.()
       if (ehMusicaAvulsa(est.list_id)) p.loadPlaylist([idDaMusica(est.list_id)], 0, alvo) // música avulsa: uma faixa só
       else p.loadPlaylist({ list: est.list_id, listType: 'playlist', index: est.indice, startSeconds: alvo })
       clearTimeout(vigiaCarga.current)
       vigiaCarga.current = setTimeout(() => {
         if (listaCarregada.current !== est.list_id) return
-        if (!(p.getPlaylist?.()?.length > 0)) {
+        const agora = p.getPlaylist?.() || []
+        if (!agora.length || (antes && agora.join(',') === antes)) {
+          p.stopVideo?.()
+          setFaixas([])
           setErro(ehMusicaAvulsa(est.list_id)
             ? `A música "${est.playlist_nome || 'escolhida'}" não carregou. Ela pode ser privada ou não ter permissão para tocar fora do YouTube Music.`
-            : `A playlist "${est.playlist_nome || 'escolhida'}" não carregou. Ela pode estar como privada, ou as músicas dela podem não ter permissão para tocar fora do YouTube Music. Confira se a playlist está Pública ou Não listada.`)
+            : `A playlist "${est.playlist_nome || 'escolhida'}" não carregou. Ou ela está como privada, ou as músicas dela só existem dentro do YouTube Music e não podem tocar em outros sites. Abra o link em youtube.com: se aparecer "vídeos indisponíveis estão ocultos", é isso.`)
         }
-      }, 12000)
+      }, 8000)
       if (!est.tocando) setTimeout(() => { if (!estadoRef.current?.tocando) p.pauseVideo() }, 1200)
       return
     }

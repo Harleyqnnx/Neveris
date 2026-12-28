@@ -248,7 +248,7 @@ export default function TrilhaSonora() {
               )}
             </div>
             {aberta.carregando && <p className="suave trilha-vazia">Abrindo a playlist…</p>}
-            {aberta.erro && <p className="suave trilha-vazia">Não foi possível abrir as músicas desta playlist. {admin ? 'Você ainda pode tocar do início clicando aqui: ' : ''}
+            {aberta.erro && <p className="suave trilha-vazia">Não foi possível abrir as músicas desta playlist. Ela pode estar privada, ou as músicas só existirem dentro do YouTube Music (aí nenhum site consegue tocar). {admin ? 'Você ainda pode tentar tocar do início: ' : ''}
               {admin && <button type="button" className="trilha-do-inicio" onClick={() => tocarDaqui(0)}>Tocar</button>}</p>}
             {!aberta.carregando && aberta.ids.length > 0 && abertaFiltradas.length === 0 && <p className="suave trilha-vazia">Nenhuma música com esse nome nesta playlist.</p>}
             <ol>
