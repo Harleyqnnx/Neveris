@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import Mosaico from '../components/Mosaico'
 import { SeletorOrdem, organizar, useOrdem } from '../components/Ordenacao'
 import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
@@ -85,23 +84,26 @@ export default function Cronicas() {
             grupos.map((g) => (
             <section key={g.id} className={`grupo-lista ${g.sem ? 'sem' : ''}`}>
             {g.titulo && <h2>{g.titulo} <small>{g.itens.length}</small></h2>}
-            <Mosaico className="lista-cronicas">
+            {/* mesmo formato dos cartões dos Escolhidos: capa em retrato, selo e título */}
+            <div className="grade">
               {g.itens.map((c) => (
-                <Link key={`${g.id}-${c.id}`} to={`/cronicas/${c.slug}`} className="cronica-cartao">
-                  <div className="cronica-capa">
+                <Link key={`${g.id}-${c.id}`} to={`/cronicas/${c.slug}`} className="cartao">
+                  <div className="cartao-imagem">
+                    <span className="selo">{CATEGORIAS[c.categoria]}</span>
                     {admin && !c.publico && <span className="selo privado">Privado</span>}
-                    {c.capa_url && <img src={capaVisivel(c)} alt="" loading="lazy" />}
+                    {c.capa_url
+                      ? <img src={capaVisivel(c)} alt="" loading="lazy" />
+                      : <div className="sem-imagem"><Estrela tamanho={48} /></div>}
                   </div>
-                  <div className="cronica-corpo">
-                    <div className="meta"><span>{CATEGORIAS[c.categoria]}</span><span>{formatarData(c.created_at)}</span></div>
+                  <div className="cartao-corpo">
                     <h3>{c.titulo}</h3>
+                    <p>{formatarData(c.created_at)}</p>
                     {c.achados && <p className="cenario-curto">Com {c.achados.join(', ')}</p>}
                     {(c.quando || c.onde) && <p className="cenario-curto">{[c.quando, c.onde].filter(Boolean).join(' · ')}</p>}
-                    {c.resumo && <p>{c.resumo}</p>}
                   </div>
                 </Link>
               ))}
-            </Mosaico>
+            </div>
             </section>
             ))
           )}
