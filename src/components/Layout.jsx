@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import IconeNav from './IconesNav'
+import AvisosCelular from './AvisosCelular'
 
 // abas retráteis: só o ícone; a aba atual e a que está sob o mouse mostram o nome
 const ABAS = [
@@ -74,6 +75,7 @@ export default function Layout() {
       )}
 
       <main><Outlet /></main>
+      <AvisosCelular />
 
       <footer className="rodape">
         <div className="container">

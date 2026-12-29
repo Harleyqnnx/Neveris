@@ -1572,3 +1572,20 @@ input.voz-volume { display: block; width: 90px; accent-color: var(--primaria); m
 .ref-visor-topo a { color: #f6ecdd; }
 .ref-visor-topo button { border: 1px solid rgba(246,236,221,.3); background: none; color: #f6ecdd; border-radius: 999px; padding: 5px 12px; font: inherit; cursor: pointer; }
 @media (max-width: 600px) { .ref-fundo { padding: 0; } .ref-janela { height: 100%; border-radius: 0; } .ref-visor { padding: 50px 10px 16px; } }
+
+/* avisos de mensagem nova do Celular */
+.avisos-cel { position: fixed; z-index: 70; top: 76px; right: 18px; display: flex; flex-direction: column; gap: 10px; width: min(340px, calc(100vw - 24px)); }
+.aviso-cel { position: relative; display: flex; flex-direction: column; border-radius: 18px; background: var(--superficie); border: 1px solid var(--primaria);
+  box-shadow: 0 18px 40px rgba(0,0,0,.4); animation: aviso-entra .3s ease-out; overflow: hidden; }
+@keyframes aviso-entra { from { opacity: 0; transform: translateX(20px); } }
+.aviso-cel-abrir { display: flex; gap: 12px; align-items: center; padding: 12px 40px 12px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.aviso-cel-abrir:hover { background: var(--superficie-2); }
+.aviso-cel-foto { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--superficie-2); color: var(--brilho); font-weight: 800; }
+.aviso-cel-foto img { width: 100%; height: 100%; object-fit: cover; }
+.aviso-cel-texto { display: flex; flex-direction: column; min-width: 0; }
+.aviso-cel-texto small { font-size: .66rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--primaria); }
+.aviso-cel-texto strong { color: var(--texto-forte); font-size: .95rem; }
+.aviso-cel-texto span { color: var(--texto); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aviso-cel-fechar { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: var(--fundo); color: var(--texto-forte); cursor: pointer; }
+.aviso-cel-permitir { border: 0; border-top: 1px solid var(--borda); background: var(--fundo); color: var(--brilho); font: inherit; font-size: .76rem; font-weight: 700; padding: 8px; cursor: pointer; }
+.aviso-cel-permitir:hover { color: var(--primaria); }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { definirConversaNaTela, marcarEnvioLocal, PEDIDO_ABRIR } from '../components/AvisosCelular'
 import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { Carregando } from '../components/Comuns'
@@ -172,6 +173,8 @@ export default function Celular() {
   const [digitando, setDigitando] = useState({}) // conversa_id -> até quando mostrar "digitando…"
   const abertaRef = useRef(null)
   abertaRef.current = aberta
+  // avisos globais: qual conversa está na tela (para não avisar dela)
+  useEffect(() => { definirConversaNaTela(aberta?.conversa?.id || null); return () => definirConversaNaTela(null) }, [aberta?.conversa?.id])
   const configRef = useRef(config)
   configRef.current = config
 
@@ -432,6 +435,7 @@ export default function Celular() {
       catch (err) { setErro('Não foi possível enviar a foto: ' + err.message); setEnviando(false); return }
     }
     const lado = meuLado
+    marcarEnvioLocal(conversa.id) // não avisar este aparelho da própria mensagem
     const { data: msg, error } = await supabase.from('mensagens')
       .insert({ conversa_id: conversa.id, lado, texto: t || null, imagem_url, responde_a: respondendo?.id || null }).select('*').single()
     setEnviando(false)
@@ -564,6 +568,28 @@ export default function Celular() {
       : conversas.find((c) => c.contato_id === p.id && c.remetente_personagem_id === eu.id)
   }
   // abre uma conversa da lista, do lado certo
+  // pedido vindo de um aviso: abre a conversa (o mestre passa a responder como o personagem que recebeu)
+  const [pedidoAbrir, setPedidoAbrir] = useState(() => { try { return sessionStorage.getItem(PEDIDO_ABRIR) } catch { return null } })
+  useEffect(() => {
+    const ler = () => { try { setPedidoAbrir(sessionStorage.getItem(PEDIDO_ABRIR)) } catch { /* sem armazenamento */ } }
+    window.addEventListener(PEDIDO_ABRIR, ler)
+    return () => window.removeEventListener(PEDIDO_ABRIR, ler)
+  }, [])
+  useEffect(() => {
+    if (!pedidoAbrir || !pronto || !historia) return
+    const c = conversas.find((x) => x.id === pedidoAbrir)
+    if (!c) return
+    const limpar = () => { try { sessionStorage.removeItem(PEDIDO_ABRIR) } catch { /* sem armazenamento */ } setPedidoAbrir(null) }
+    if (mestre && c.contato_id !== eu.id && c.remetente_personagem_id !== eu.id) {
+      setConfig({ ...config, euId: c.contato_id }) // troca de persona; abre no próximo passo
+      return
+    }
+    const outroId = c.contato_id === eu.id ? c.remetente_personagem_id : c.contato_id
+    const o = historia.personagens.find((p) => p.id === outroId)
+    limpar()
+    if (o) abrirConversa(c, o)
+  }, [pedidoAbrir, pronto, conversas, eu?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   function abrirConversa(c, o) {
     if (!mestre) return abrir(o, c, eu)
     if (c.contato_id === eu.id) return abrir(eu, c, o)
