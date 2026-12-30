@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import CampoTags from '../../components/CampoTags'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
@@ -9,7 +10,7 @@ import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = {
   nome: '', slug: '', tipo: 'escolhido', epiteto: '', resumo: '', historia: '',
-  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '', tempo_vida: '', alimentacao: '', surgidos_pelo: '', conceito: '', funcao: '', criado_por: '',
+  jogador: '', especie: '', academia: '', origem: '', afiliacao: '', idade: '', pronomes: '', genero: '', sexualidade: '', tempo_vida: '', alimentacao: '', categorias: [], surgidos_pelo: '', conceito: '', funcao: '', criado_por: '',
   imagem_url: '', imagens: [], publico: true, ordem: 0,
 }
 
@@ -20,6 +21,7 @@ export default function EditarPersonagem() {
   const [params] = useSearchParams()
   const tipoInicial = TIPOS[params.get('tipo')] ? params.get('tipo') : 'escolhido'
   const [p, setP] = useState({ ...VAZIO, tipo: tipoInicial })
+  const [sugestoesCategorias, setSugestoesCategorias] = useState([])
   const [carregando, setCarregando] = useState(!novo)
   const [salvando, setSalvando] = useState(false)
   const [enviando, setEnviando] = useState(false)
@@ -42,6 +44,8 @@ export default function EditarPersonagem() {
       .then(({ data }) => setOpcoesCronica(data || []))
     supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').in('tipo', ['escolhido', 'personagem']).order('nome')
       .then(({ data }) => setOpcoesPessoa((data || []).filter((x) => x.id !== id)))
+    supabase.from('personagens').select('categorias').in('tipo', ['criatura', 'entidade'])
+      .then(({ data }) => setSugestoesCategorias([...new Set((data || []).flatMap((x) => x.categorias || []))].sort((a, b) => a.localeCompare(b))))
     if (novo) return
     supabase.from('personagem_tags').select('tag_id').eq('personagem_id', id).then(({ data }) => setTags((data || []).map((x) => x.tag_id)))
     supabase.from('cronica_personagens').select('cronica_id').eq('personagem_id', id).then(({ data }) => setCronicas((data || []).map((x) => x.cronica_id)))
@@ -262,6 +266,14 @@ export default function EditarPersonagem() {
               </div>
             </div>
             {!ehFicha && <p className="suave" style={{ marginTop: -6 }}>Criaturas e entidades viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</p>}
+            {!ehFicha && (
+              <div className="campo">
+                <label htmlFor="categorias">Tags</label>
+                <CampoTags id="categorias" valor={p.categorias || []} onMudar={(v) => setP((a) => ({ ...a, categorias: v }))}
+                  sugestoes={sugestoesCategorias} placeholder="Ex.: Demônio, e aperte Enter" />
+                <small>Agrupam criaturas e entidades diferentes entre si (ex.: vários tipos de demônio). Dá para pesquisar por elas no Bestiário.</small>
+              </div>
+            )}
             <div className="escolhas-linha">
               {ehFicha && (
                 <JanelaEscolha

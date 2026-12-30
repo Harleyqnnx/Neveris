@@ -32,6 +32,12 @@ export function CartaoPersonagem({ p, mostrarPrivado, livre = false }) {
         <h3>{p.nome}</h3>
         {/* só o título da ficha; sem título, nada embaixo do nome */}
         {p.epiteto && <p>{p.epiteto}</p>}
+        {p.categorias?.length > 0 && (
+          <div className="cartao-tags">
+            {p.categorias.slice(0, 3).map((c) => <span key={c} className="tag pequena">{c}</span>)}
+            {p.categorias.length > 3 && <span className="tag pequena">+{p.categorias.length - 3}</span>}
+          </div>
+        )}
         {p.tags?.length > 0 && (
           <div className="cartao-tags">
             {p.tags.slice(0, 3).map((tg) => <span key={tg.id} className="tag pequena">{tg.nome}</span>)}

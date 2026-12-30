@@ -9,6 +9,7 @@ export const ORDENS = {
   tipo: 'Criaturas e entidades',
   regiao: 'Mesma região',
   personagens: 'Mesmos personagens',
+  categorias: 'Mesmas tags',
   onde: 'Onde se passa',
   quando: 'Quando se passa',
 }

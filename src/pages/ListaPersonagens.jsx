@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { CartaoPersonagem, Carregando, Vazio } from '../components/Comuns'
 import { TIPOS_PLURAL, useConsulta } from '../lib/dados'
@@ -26,8 +26,8 @@ const TEXTOS = {
     vazio: 'O bestiário ainda está vazio.',
     tipos: ['criatura', 'entidade'],
     novos: [['criatura', '+ Adicionar criatura'], ['entidade', '+ Adicionar entidade']],
-    busca: 'Buscar por nome, resumo ou crônica…',
-    ordens: ['alfabetica', 'recentes', 'historias', 'tipo'],
+    busca: 'Buscar por nome, tag, resumo ou crônica…',
+    ordens: ['alfabetica', 'recentes', 'historias', 'categorias', 'tipo'],
   },
 }
 
@@ -35,7 +35,10 @@ export default function ListaPersonagens({ tipo }) {
   const t = TEXTOS[tipo]
   const { admin } = useAuth()
   const [filtro, setFiltro] = useState('todos')
-  const [busca, setBusca] = useState('')
+  // ?busca=Demônio (vindo de uma tag na ficha) já abre pesquisado
+  const [params] = useSearchParams()
+  const [busca, setBusca] = useState(() => params.get('busca') || '')
+  useEffect(() => { const q = params.get('busca'); if (q !== null) setBusca(q) }, [params])
   const [ordem, setOrdem] = useOrdem(`neveris-ordem-${tipo}`)
 
   // As regras do banco já escondem o que é privado para quem não é admin
@@ -56,7 +59,7 @@ export default function ListaPersonagens({ tipo }) {
     const termo = semAcento(busca.trim())
     return todos.filter((p) =>
       (filtro === 'todos' || p.tipo === filtro) &&
-      (!termo || [p.nome, p.epiteto, p.resumo, p.academia, p.jogador, ...p.tags.map((tg) => tg.nome), ...p.cronicas.map((c) => c.titulo)].some((v) => semAcento(v).includes(termo))))
+      (!termo || [p.nome, p.epiteto, p.resumo, p.academia, p.jogador, ...p.tags.map((tg) => tg.nome), ...(p.categorias || []), ...p.cronicas.map((c) => c.titulo)].some((v) => semAcento(v).includes(termo))))
   }, [todos, filtro, busca])
 
   const ordemValida = t.ordens.includes(ordem) ? ordem : 'alfabetica'
@@ -64,9 +67,10 @@ export default function ListaPersonagens({ tipo }) {
     grupos: {
       historias: (p) => p.historias.map((c) => ({ id: c.id, nome: c.titulo })),
       tags: (p) => p.tags.map((tg) => ({ id: tg.id, nome: tg.nome })),
+      categorias: (p) => (p.categorias || []).map((c) => ({ id: c.toLowerCase(), nome: c })),
       tipo: (p) => [{ id: p.tipo, nome: TIPOS_PLURAL[p.tipo] }],
     }[ordemValida],
-    semGrupo: { historias: 'Sem história', tags: 'Sem tag' }[ordemValida],
+    semGrupo: { historias: 'Sem história', tags: 'Sem tag', categorias: 'Sem tag' }[ordemValida],
   }), [lista, ordemValida])
 
   return (

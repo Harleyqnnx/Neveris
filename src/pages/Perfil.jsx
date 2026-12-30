@@ -80,6 +80,11 @@ export default function Perfil() {
           {!p.publico && <div className="aviso">Este personagem está privado: só admins conseguem ver.</div>}
           <h1>{p.nome}</h1>
           {p.epiteto && <p className="epiteto">{p.epiteto}</p>}
+          {p.categorias?.length > 0 && (
+            <div className="perfil-tags">
+              {p.categorias.map((c) => <Link key={c} to={`/bestiario?busca=${encodeURIComponent(c)}`} className="tag" title={`Ver tudo com a tag ${c}`}>{c}</Link>)}
+            </div>
+          )}
           {tags.length > 0 && (
             <div className="perfil-tags">
               {tags.map((tg) => <Link key={tg.id} to={`/personagem/${tg.slug}`} className="tag">{tg.nome}</Link>)}
