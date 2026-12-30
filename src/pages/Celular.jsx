@@ -203,7 +203,7 @@ export default function Celular() {
       .eq('categoria', 'historia').order('created_at', { ascending: false })
       .then(({ data }) => setHistorias((data || []).map((h) => ({
         ...h,
-        personagens: (h.cronica_personagens || []).map((l) => l.personagens).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome)),
+        personagens: (h.cronica_personagens || []).map((l) => l.personagens).filter((p) => p && ['escolhido', 'personagem'].includes(p.tipo)) /* criaturas e entidades não usam o celular */.sort((a, b) => a.nome.localeCompare(b.nome)),
       }))))
   }, [])
 
