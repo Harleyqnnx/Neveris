@@ -91,7 +91,7 @@ export default function Painel() {
   const { sessao } = useAuth()
   const [aba, setAba] = useState('escolhidos')
   const personagens = useConsulta((sb) =>
-    sb.from('personagens').select('id, nome, slug, tipo, imagem_url, publico, jogador').order('ordem').order('nome'))
+    sb.from('personagens').select('id, nome, slug, tipo, imagem_url, publico, jogador, categorias').order('ordem').order('nome'))
   const cronicas = useConsulta((sb) =>
     sb.from('cronicas').select('id, titulo, slug, categoria, publico, created_at').order('created_at', { ascending: false }))
 
@@ -99,7 +99,12 @@ export default function Painel() {
     sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico').order('ordem').order('titulo'))
   const [alvo, setAlvo] = useState(null) // o que está para ser excluído
   const [excluidos, setExcluidos] = useState(() => new Set())
-  const vivo = (x) => !excluidos.has(x.id)
+  // busca do painel: vale para a aba aberta (nome, título, jogador, categoria, região)
+  const [busca, setBusca] = useState('')
+  const sem = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const termo = sem(busca.trim())
+  const bate = (...campos) => !termo || campos.some((c) => sem(c).includes(termo))
+  const vivo = (x) => !excluidos.has(x.id) && bate(x.nome, x.titulo, x.jogador, x.regiao, TIPOS[x.tipo], CATEGORIAS[x.categoria], ...(x.categorias || []))
   const escolhidos = (personagens.dados || []).filter((p) => vivo(p) && ['escolhido', 'personagem'].includes(p.tipo))
   const bestiario = (personagens.dados || []).filter((p) => vivo(p) && ['criatura', 'entidade'].includes(p.tipo))
   const listaMapas = (mapas.dados || []).filter(vivo)
@@ -142,9 +147,14 @@ export default function Painel() {
         </div>
         <Link to={NOVO[aba][0]} className="botao pequeno painel-novo">{NOVO[aba][1]}</Link>
       </div>
+      <div className="painel-busca">
+        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)}
+          placeholder={{ escolhidos: 'Pesquisar por nome ou jogador…', bestiario: 'Pesquisar por nome ou tag…', cronicas: 'Pesquisar por título ou categoria…', mapas: 'Pesquisar por título ou região…' }[aba]}
+          aria-label="Pesquisar no painel" />
+      </div>
 
       {aba === 'mapas' && (mapas.carregando ? <Carregando /> :
-        !listaMapas.length ? <Vazio titulo="Nenhum mapa ainda.">Use o botão “+ Novo mapa”.</Vazio> : (
+        !listaMapas.length ? (termo ? <Vazio titulo="Nada encontrado nesta busca." /> : <Vazio titulo="Nenhum mapa ainda.">Use o botão “+ Novo mapa”.</Vazio>) : (
           <div style={{ overflowX: 'auto' }}>
             <table className="tabela">
               <thead><tr><th></th><th>Título</th><th>Região</th><th>Visibilidade</th><th></th></tr></thead>
@@ -170,12 +180,12 @@ export default function Painel() {
       {(aba === 'escolhidos' || aba === 'bestiario') && (personagens.carregando ? <Carregando /> : (() => {
         const lista = aba === 'escolhidos' ? escolhidos : bestiario
         return lista.length === 0
-          ? <Vazio titulo={aba === 'escolhidos' ? 'Nenhum Escolhido ainda.' : 'O Bestiário está vazio.'}>Use o botão “{NOVO[aba][1]}”.</Vazio>
+          ? (termo ? <Vazio titulo="Nada encontrado nesta busca." /> : <Vazio titulo={aba === 'escolhidos' ? 'Nenhum Escolhido ainda.' : 'O Bestiário está vazio.'}>Use o botão “{NOVO[aba][1]}”.</Vazio>)
           : <TabelaPersonagens lista={lista} escolhidos={aba === 'escolhidos'} />
       })())}
 
       {aba === 'cronicas' && (cronicas.carregando ? <Carregando /> :
-        !listaCronicas.length ? <Vazio titulo="Nenhuma crônica ainda.">Use o botão “+ Nova crônica”.</Vazio> : (
+        !listaCronicas.length ? (termo ? <Vazio titulo="Nada encontrado nesta busca." /> : <Vazio titulo="Nenhuma crônica ainda.">Use o botão “+ Nova crônica”.</Vazio>) : (
           <div style={{ overflowX: 'auto' }}>
             <table className="tabela">
               <thead><tr><th>Título</th><th>Categoria</th><th>Criada em</th><th>Visibilidade</th><th></th></tr></thead>

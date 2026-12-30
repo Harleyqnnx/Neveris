@@ -17,8 +17,11 @@ export default function CampoTags({ valor = [], onMudar, sugestoes = [], id = 't
   }
 
   const livres = sugestoes.filter((s) => !valor.some((v) => sem(v) === sem(s)))
+  // enquanto digita, mostra só as que combinam
+  const vistas = texto.trim() ? livres.filter((s) => sem(s).includes(sem(texto))) : livres
 
   return (
+    <>
     <div className="campo-tags">
       {valor.map((t) => (
         <span key={t} className="tag">
@@ -26,7 +29,7 @@ export default function CampoTags({ valor = [], onMudar, sugestoes = [], id = 't
           <button type="button" aria-label={`Remover ${t}`} onClick={() => onMudar(valor.filter((v) => v !== t))}>×</button>
         </span>
       ))}
-      <input id={id} list={`${id}-sugestoes`} value={texto} placeholder={placeholder}
+      <input id={id} value={texto} placeholder={placeholder}
         onChange={(e) => {
           const v = e.target.value
           if (v.endsWith(',')) adicionar(v.slice(0, -1))
@@ -37,7 +40,18 @@ export default function CampoTags({ valor = [], onMudar, sugestoes = [], id = 't
           if (e.key === 'Backspace' && !texto && valor.length) onMudar(valor.slice(0, -1))
         }}
         onBlur={() => adicionar(texto)} />
-      <datalist id={`${id}-sugestoes`}>{livres.map((s) => <option key={s} value={s} />)}</datalist>
     </div>
+    {vistas.length > 0 && (
+      <div className="tags-existentes" aria-label="Tags já criadas">
+        <span>Já criadas:</span>
+        {vistas.map((t) => (
+          <button key={t} type="button" className="tag" onMouseDown={(e) => e.preventDefault()} onClick={() => { adicionar(t) }}>+ {t}</button>
+        ))}
+      </div>
+    )}
+    {texto.trim() && !vistas.some((s) => sem(s) === sem(texto)) && (
+      <div className="tags-existentes"><span>Enter cria a tag nova “{texto.trim()}”.</span></div>
+    )}
+    </>
   )
 }
