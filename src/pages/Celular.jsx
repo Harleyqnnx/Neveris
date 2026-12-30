@@ -56,9 +56,16 @@ function Entrada({ config, setConfig, historias }) {
   const opcoes = historia
     ? (mestre ? historia.personagens : historia.personagens.filter((p) => p.tipo === 'escolhido'))
     : []
+  // busca de história: pelo nome ou pelos personagens dela (sem acento)
+  const [busca, setBusca] = useState('')
+  const sem = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const termo = sem(busca.trim())
+  const historiasVistas = termo
+    ? historias.filter((h) => sem(h.titulo).includes(termo) || h.personagens.some((p) => sem(p.nome).includes(termo)))
+    : historias
 
   return (
-    <div className="entrada-cel">
+    <div className={`entrada-cel ${passo === 2 ? 'larga' : ''}`}>
       <div className="entrada-passos" aria-label={`Passo ${passo} de 3`}>
         {[1, 2, 3].map((n) => <span key={n} className={n <= passo ? 'feito' : ''} />)}
       </div>
@@ -91,8 +98,14 @@ function Entrada({ config, setConfig, historias }) {
               <div style={{ marginTop: 10 }}><Link to="/admin/cronica/novo" className="botao pequeno">+ Nova crônica</Link></div>
             </div>
           ) : (
+            <>
+            <div className="entrada-busca">
+              <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus
+                placeholder="Pesquisar história ou personagem…" aria-label="Pesquisar história" />
+            </div>
+            {historiasVistas.length === 0 && <p className="suave">Nenhuma história encontrada.</p>}
             <div className="entrada-lista">
-              {historias.map((h) => (
+              {historiasVistas.map((h) => (
                 <button key={h.id} className="entrada-historia" onClick={() => setConfig({ ...config, historiaId: h.id, euId: null })}>
                   <span className="entrada-capa">{h.capa_url ? <img src={h.capa_url} alt="" /> : <Estrela tamanho={22} />}</span>
                   <strong>{h.titulo}</strong>
@@ -100,6 +113,7 @@ function Entrada({ config, setConfig, historias }) {
                 </button>
               ))}
             </div>
+            </>
           )}
         </>
       )}
