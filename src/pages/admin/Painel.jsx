@@ -5,6 +5,13 @@ import { CATEGORIAS, TIPOS, formatarData, useConsulta } from '../../lib/dados'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 
+const OPCOES_ORDEM = {
+  escolhidos: [['nome', 'Nome (A–Z)'], ['recentes', 'Mais recentes'], ['antigos', 'Mais antigos'], ['tipo', 'Escolhido / Personagem'], ['jogador', 'Jogador'], ['privados', 'Privados primeiro']],
+  bestiario: [['nome', 'Nome (A–Z)'], ['recentes', 'Mais recentes'], ['antigos', 'Mais antigos'], ['tipo', 'Criatura / Entidade'], ['privados', 'Privados primeiro']],
+  cronicas: [['recentes', 'Mais recentes'], ['antigos', 'Mais antigas'], ['nome', 'Título (A–Z)'], ['categoria', 'Categoria'], ['privados', 'Privadas primeiro']],
+  mapas: [['nome', 'Título (A–Z)'], ['regiao', 'Região'], ['recentes', 'Mais recentes'], ['antigos', 'Mais antigos'], ['privados', 'Privados primeiro']],
+}
+
 function Visibilidade({ publico, feminino }) {
   return <span className={`estado ${publico ? 'publico' : 'privado'}`}>
     {publico ? (feminino ? 'Pública' : 'Público') : (feminino ? 'Privada' : 'Privado')}
@@ -91,12 +98,12 @@ export default function Painel() {
   const { sessao } = useAuth()
   const [aba, setAba] = useState('escolhidos')
   const personagens = useConsulta((sb) =>
-    sb.from('personagens').select('id, nome, slug, tipo, imagem_url, publico, jogador, categorias').order('ordem').order('nome'))
+    sb.from('personagens').select('id, nome, slug, tipo, imagem_url, publico, jogador, categorias, created_at').order('ordem').order('nome'))
   const cronicas = useConsulta((sb) =>
     sb.from('cronicas').select('id, titulo, slug, categoria, publico, created_at').order('created_at', { ascending: false }))
 
   const mapas = useConsulta((sb) =>
-    sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico').order('ordem').order('titulo'))
+    sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico, created_at').order('ordem').order('titulo'))
   const [alvo, setAlvo] = useState(null) // o que está para ser excluído
   const [excluidos, setExcluidos] = useState(() => new Set())
   // busca do painel: vale para a aba aberta (nome, título, jogador, categoria, região)
@@ -105,10 +112,35 @@ export default function Painel() {
   const termo = sem(busca.trim())
   const bate = (...campos) => !termo || campos.some((c) => sem(c).includes(termo))
   const vivo = (x) => !excluidos.has(x.id) && bate(x.nome, x.titulo, x.jogador, x.regiao, TIPOS[x.tipo], CATEGORIAS[x.categoria], ...(x.categorias || []))
-  const escolhidos = (personagens.dados || []).filter((p) => vivo(p) && ['escolhido', 'personagem'].includes(p.tipo))
-  const bestiario = (personagens.dados || []).filter((p) => vivo(p) && ['criatura', 'entidade'].includes(p.tipo))
-  const listaMapas = (mapas.dados || []).filter(vivo)
-  const listaCronicas = (cronicas.dados || []).filter(vivo)
+  // ordenação por aba (guardada neste aparelho)
+  const [ordens, setOrdens] = useState(() => { try { return JSON.parse(localStorage.getItem('neveris-painel-ordem') || '{}') } catch { return {} } })
+  const ordemDe = (a) => ordens[a] || OPCOES_ORDEM[a][0][0]
+  function mudarOrdem(v) {
+    const n = { ...ordens, [aba]: v }
+    setOrdens(n)
+    try { localStorage.setItem('neveris-painel-ordem', JSON.stringify(n)) } catch { /* sem armazenamento */ }
+  }
+  const ordenar = (lista, a) => {
+    const o = ordemDe(a)
+    const nome = (x) => x.nome || x.titulo || ''
+    const data = (x) => new Date(x.created_at || 0).getTime()
+    const porNome = (x, y) => nome(x).localeCompare(nome(y))
+    const cmp = {
+      nome: porNome,
+      recentes: (x, y) => data(y) - data(x),
+      antigos: (x, y) => data(x) - data(y),
+      tipo: (x, y) => (x.tipo || '').localeCompare(y.tipo || '') || porNome(x, y),
+      jogador: (x, y) => (x.jogador || '\uffff').localeCompare(y.jogador || '\uffff') || porNome(x, y),
+      categoria: (x, y) => (CATEGORIAS[x.categoria] || '').localeCompare(CATEGORIAS[y.categoria] || '') || porNome(x, y),
+      regiao: (x, y) => (x.regiao || '\uffff').localeCompare(y.regiao || '\uffff') || porNome(x, y),
+      privados: (x, y) => Number(x.publico) - Number(y.publico) || porNome(x, y),
+    }[o] || porNome
+    return [...lista].sort(cmp)
+  }
+  const escolhidos = ordenar((personagens.dados || []).filter((p) => vivo(p) && ['escolhido', 'personagem'].includes(p.tipo)), 'escolhidos')
+  const bestiario = ordenar((personagens.dados || []).filter((p) => vivo(p) && ['criatura', 'entidade'].includes(p.tipo)), 'bestiario')
+  const listaMapas = ordenar((mapas.dados || []).filter(vivo), 'mapas')
+  const listaCronicas = ordenar((cronicas.dados || []).filter(vivo), 'cronicas')
 
   const ABAS = [
     ['escolhidos', 'Escolhidos', personagens.dados && escolhidos.length],
@@ -151,6 +183,12 @@ export default function Painel() {
         <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)}
           placeholder={{ escolhidos: 'Pesquisar por nome ou jogador…', bestiario: 'Pesquisar por nome ou tag…', cronicas: 'Pesquisar por título ou categoria…', mapas: 'Pesquisar por título ou região…' }[aba]}
           aria-label="Pesquisar no painel" />
+        <label className="painel-ordem">
+          <span>Ordenar por</span>
+          <select value={ordemDe(aba)} onChange={(e) => mudarOrdem(e.target.value)} aria-label="Ordenar por">
+            {OPCOES_ORDEM[aba].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        </label>
       </div>
 
       {aba === 'mapas' && (mapas.carregando ? <Carregando /> :

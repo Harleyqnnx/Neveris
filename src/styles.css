@@ -1601,10 +1601,15 @@ input.voz-volume { display: block; width: 90px; accent-color: var(--primaria); m
 .confirmar-botoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 .botao.perigo { background: #e5484d; border-color: #e5484d; color: #fff; }
 .botao.perigo:hover { background: #ff6b6e; border-color: #ff6b6e; }
-.painel-busca { margin: 0 0 16px; }
-.painel-busca input { width: min(420px, 100%); padding: 10px 18px; border-radius: 999px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-forte); font: inherit; outline: none; }
+.painel-busca { margin: 0 0 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.painel-busca input { flex: 1 1 260px; min-width: 0; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-forte); font: inherit; outline: none; }
 .painel-busca input:focus { border-color: var(--primaria); }
 .tags-existentes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .tags-existentes > span { font-size: .78rem; color: var(--texto-suave); margin-right: 2px; }
 .tags-existentes .tag { cursor: pointer; font: inherit; font-size: .78rem; border: 1px dashed var(--borda); background: transparent; }
 .tags-existentes .tag:hover { border-color: var(--primaria); border-style: solid; color: var(--primaria); }
+
+.painel-ordem { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.painel-ordem span { font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--brilho); white-space: nowrap; }
+.painel-ordem select { padding: 9px 14px; border-radius: 999px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-forte); font: inherit; font-weight: 700; cursor: pointer; }
+@media (max-width: 560px) { .painel-ordem { flex: 1 1 100%; } .painel-ordem select { flex: 1; } }
