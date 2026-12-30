@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Carregando, Vazio } from '../../components/Comuns'
 import { CATEGORIAS, TIPOS, formatarData, useConsulta } from '../../lib/dados'
@@ -9,6 +9,57 @@ function Visibilidade({ publico, feminino }) {
   return <span className={`estado ${publico ? 'publico' : 'privado'}`}>
     {publico ? (feminino ? 'Pública' : 'Público') : (feminino ? 'Privada' : 'Privado')}
   </span>
+}
+
+// exclusão rápida direto da lista, sempre com confirmação
+const PedirExclusao = createContext(() => {})
+
+function BotaoExcluir({ tabela, id, nome, tipo }) {
+  const pedir = useContext(PedirExclusao)
+  return (
+    <button type="button" className="botao pequeno botao-excluir" onClick={() => pedir({ tabela, id, nome, tipo })} title={`Excluir ${nome}`} aria-label={`Excluir ${nome}`}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+      </svg>
+    </button>
+  )
+}
+
+function ConfirmarExclusao({ alvo, onCancelar, onExcluido }) {
+  const [apagando, setApagando] = useState(false)
+  const [erro, setErro] = useState('')
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === 'Escape' && !apagando) onCancelar() }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [apagando, onCancelar])
+  async function confirmar() {
+    setApagando(true); setErro('')
+    const { error } = await supabase.from(alvo.tabela).delete().eq('id', alvo.id)
+    setApagando(false)
+    if (error) { setErro('Não foi possível excluir: ' + error.message); return }
+    onExcluido(alvo)
+  }
+  const extra = {
+    personagens: alvo.tipo === 'criatura' || alvo.tipo === 'entidade'
+      ? 'A ficha também sai das tags e dos vínculos das outras fichas.'
+      : 'Os vínculos, referências e conversas do Celular desta ficha também serão apagados.',
+    cronicas: 'As conversas do Celular desta história e os vínculos com personagens e mapas também serão apagados.',
+    mapas: 'O mapa também sai das crônicas e do Tabletop.',
+  }[alvo.tabela]
+  return (
+    <div className="confirmar-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget && !apagando) onCancelar() }}>
+      <div className="confirmar-caixa" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo">
+        <h3 id="confirmar-titulo">Excluir “{alvo.nome}”?</h3>
+        <p>Isso apaga para sempre e não pode ser desfeito. {extra}</p>
+        {erro && <p className="trilha-erro">{erro}</p>}
+        <div className="confirmar-botoes">
+          <button className="botao secundario" onClick={onCancelar} disabled={apagando} autoFocus>Cancelar</button>
+          <button className="botao perigo" onClick={confirmar} disabled={apagando}>{apagando ? 'Excluindo…' : 'Excluir'}</button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function TabelaPersonagens({ lista, escolhidos }) {
@@ -25,7 +76,8 @@ function TabelaPersonagens({ lista, escolhidos }) {
               <td className="col-estado"><Visibilidade publico={p.publico} /></td>
               <td className="col-acoes">
                 <Link to={`/personagem/${p.slug}`} className="botao pequeno secundario">Ver</Link>{' '}
-                <Link to={`/admin/personagem/${p.id}`} className="botao pequeno">Editar</Link>
+                <Link to={`/admin/personagem/${p.id}`} className="botao pequeno">Editar</Link>{' '}
+                <BotaoExcluir tabela="personagens" id={p.id} nome={p.nome} tipo={p.tipo} />
               </td>
             </tr>
           ))}
@@ -45,14 +97,19 @@ export default function Painel() {
 
   const mapas = useConsulta((sb) =>
     sb.from('mapas').select('id, titulo, slug, regiao, imagem_url, publico').order('ordem').order('titulo'))
-  const escolhidos = (personagens.dados || []).filter((p) => ['escolhido', 'personagem'].includes(p.tipo))
-  const bestiario = (personagens.dados || []).filter((p) => ['criatura', 'entidade'].includes(p.tipo))
+  const [alvo, setAlvo] = useState(null) // o que está para ser excluído
+  const [excluidos, setExcluidos] = useState(() => new Set())
+  const vivo = (x) => !excluidos.has(x.id)
+  const escolhidos = (personagens.dados || []).filter((p) => vivo(p) && ['escolhido', 'personagem'].includes(p.tipo))
+  const bestiario = (personagens.dados || []).filter((p) => vivo(p) && ['criatura', 'entidade'].includes(p.tipo))
+  const listaMapas = (mapas.dados || []).filter(vivo)
+  const listaCronicas = (cronicas.dados || []).filter(vivo)
 
   const ABAS = [
     ['escolhidos', 'Escolhidos', personagens.dados && escolhidos.length],
     ['bestiario', 'Bestiário', personagens.dados && bestiario.length],
-    ['cronicas', 'Crônicas', cronicas.dados?.length],
-    ['mapas', 'Mapas', mapas.dados?.length],
+    ['cronicas', 'Crônicas', cronicas.dados && listaCronicas.length],
+    ['mapas', 'Mapas', mapas.dados && listaMapas.length],
   ]
   const NOVO = {
     escolhidos: ['/admin/personagem/novo?tipo=escolhido', '+ Novo Escolhido'],
@@ -62,6 +119,9 @@ export default function Painel() {
   }
 
   return (
+    <PedirExclusao.Provider value={setAlvo}>
+    {alvo && <ConfirmarExclusao alvo={alvo} onCancelar={() => setAlvo(null)}
+      onExcluido={(a) => { setExcluidos((x) => new Set(x).add(a.id)); setAlvo(null) }} />}
     <div className="container painel">
       <div className="painel-topo">
         <div>
@@ -84,12 +144,12 @@ export default function Painel() {
       </div>
 
       {aba === 'mapas' && (mapas.carregando ? <Carregando /> :
-        !mapas.dados?.length ? <Vazio titulo="Nenhum mapa ainda.">Use o botão “+ Novo mapa”.</Vazio> : (
+        !listaMapas.length ? <Vazio titulo="Nenhum mapa ainda.">Use o botão “+ Novo mapa”.</Vazio> : (
           <div style={{ overflowX: 'auto' }}>
             <table className="tabela">
               <thead><tr><th></th><th>Título</th><th>Região</th><th>Visibilidade</th><th></th></tr></thead>
               <tbody>
-                {mapas.dados.map((m) => (
+                {listaMapas.map((m) => (
                   <tr key={m.id}>
                     <td className="col-img">{m.imagem_url ? <img className="mini" src={m.imagem_url} alt="" /> : <div className="mini" />}</td>
                     <td className="col-nome"><strong>{m.titulo}</strong></td>
@@ -97,7 +157,8 @@ export default function Painel() {
                     <td className="col-estado"><Visibilidade publico={m.publico} /></td>
                     <td className="col-acoes">
                       <Link to={`/mapas/${m.slug}`} className="botao pequeno secundario">Ver</Link>{' '}
-                      <Link to={`/admin/mapa/${m.id}`} className="botao pequeno">Editar</Link>
+                      <Link to={`/admin/mapa/${m.id}`} className="botao pequeno">Editar</Link>{' '}
+                      <BotaoExcluir tabela="mapas" id={m.id} nome={m.titulo} />
                     </td>
                   </tr>
                 ))}
@@ -114,12 +175,12 @@ export default function Painel() {
       })())}
 
       {aba === 'cronicas' && (cronicas.carregando ? <Carregando /> :
-        !cronicas.dados?.length ? <Vazio titulo="Nenhuma crônica ainda.">Use o botão “+ Nova crônica”.</Vazio> : (
+        !listaCronicas.length ? <Vazio titulo="Nenhuma crônica ainda.">Use o botão “+ Nova crônica”.</Vazio> : (
           <div style={{ overflowX: 'auto' }}>
             <table className="tabela">
               <thead><tr><th>Título</th><th>Categoria</th><th>Criada em</th><th>Visibilidade</th><th></th></tr></thead>
               <tbody>
-                {cronicas.dados.map((c) => (
+                {listaCronicas.map((c) => (
                   <tr key={c.id}>
                     <td className="col-nome"><strong>{c.titulo}</strong></td>
                     <td className="col-info">{CATEGORIAS[c.categoria]}</td>
@@ -127,7 +188,8 @@ export default function Painel() {
                     <td className="col-estado"><Visibilidade publico={c.publico} feminino /></td>
                     <td className="col-acoes">
                       <Link to={`/cronicas/${c.slug}`} className="botao pequeno secundario">Ler</Link>{' '}
-                      <Link to={`/admin/cronica/${c.id}`} className="botao pequeno">Editar</Link>
+                      <Link to={`/admin/cronica/${c.id}`} className="botao pequeno">Editar</Link>{' '}
+                      <BotaoExcluir tabela="cronicas" id={c.id} nome={c.titulo} />
                     </td>
                   </tr>
                 ))}
@@ -136,5 +198,6 @@ export default function Painel() {
           </div>
         ))}
     </div>
+    </PedirExclusao.Provider>
   )
 }
