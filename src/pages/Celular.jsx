@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { Carregando } from '../components/Comuns'
 import { BUCKET, enviarImagem, supabase } from '../lib/supabase'
+import AppCorvo, { ICONE_CORVO } from '../components/AppCorvo'
 
 const NOME_APP = 'Sussurro'
 const REACOES = ['❤️', '😂', '😮', '😢', '😡', '👍']
@@ -58,7 +59,7 @@ function RelogioGrande({ ajusteSeg = 0 }) {
 }
 
 // ---------- apps do celular ----------
-// cada app: id, nome e ícone. Por enquanto só o Sussurro; os próximos entram aqui.
+// cada app: id, nome e ícone.
 const APPS = [
   {
     id: 'sussurro', nome: 'Sussurro',
@@ -69,6 +70,7 @@ const APPS = [
       </svg>
     ),
   },
+  { id: 'corvo', nome: 'Corvo', icone: ICONE_CORVO },
 ]
 
 function TelaInicial({ apps, avisos, abrir, ajusteSeg, podeAjustar, salvarRelogio }) {
@@ -718,7 +720,7 @@ export default function Celular() {
   // hora do celular da história (o mestre muda pelo relógio da tela inicial); null = hora real
   const relogioHistoria = historia?.relogio_ajuste_seg ?? null
   // no topo: a conversa aberta com hora própria manda; senão, a da história; senão, como antes
-  const ajusteStatus = aberta && appAberto && conversaAtual?.relogio_modo === 'personalizado'
+  const ajusteStatus = aberta && appAberto === 'sussurro' && conversaAtual?.relogio_modo === 'personalizado'
     ? conversaAtual.relogio_ajuste_seg || 0
     : relogioHistoria ?? (conversaRelogio?.relogio_modo === 'personalizado' ? conversaRelogio.relogio_ajuste_seg || 0 : 0)
   async function salvarRelogioHistoria(seg) {
@@ -760,6 +762,8 @@ export default function Celular() {
                 <TelaInicial apps={appsNaTela} abrir={setAppAberto}
                   avisos={{ sussurro: naoLidasTotal }}
                   ajusteSeg={relogioHistoria} podeAjustar={mestre} salvarRelogio={salvarRelogioHistoria} />
+              ) : appAberto === 'corvo' ? (
+                <AppCorvo historia={historia} eu={eu} nomeDe={nomeChat} podeApagar={mestre} />
               ) : !aberta ? (
                 <div className="app">
                   <div className="app-topo">
