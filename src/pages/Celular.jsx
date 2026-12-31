@@ -73,9 +73,10 @@ const APPS = [
   { id: 'corvo', nome: 'Corvo', icone: ICONE_CORVO },
 ]
 
-function TelaInicial({ apps, avisos, abrir, ajusteSeg, podeAjustar, salvarRelogio }) {
+function TelaInicial({ apps, avisos, abrir, ajusteSeg, podeAjustar, salvarRelogio, quem }) {
   const naTela = apps.map((id) => APPS.find((a) => a.id === id)).filter(Boolean)
   const [ajustando, setAjustando] = useState(false)
+  const [trocando, setTrocando] = useState(false)
   return (
     <div className="inicio">
       {podeAjustar
@@ -92,7 +93,40 @@ function TelaInicial({ apps, avisos, abrir, ajusteSeg, podeAjustar, salvarRelogi
           </div>
         ))}
       </div>
+      {/* quem está usando o celular; tocar abre a troca, com as mesmas regras do Sussurro */}
+      <button className="inicio-quem" onClick={() => setTrocando(true)} aria-label="Trocar de história ou personagem">
+        <Avatar p={quem.eu} tamanho={34} />
+        <span>
+          <strong>{quem.nomeDe(quem.eu)}</strong>
+          <small>{quem.mestre ? 'Mestre · ' : ''}{quem.historia.titulo}</small>
+        </span>
+        {quem.outrosAvisos > 0 && <span className="app-badge">{quem.outrosAvisos}</span>}
+        <span className="inicio-quem-seta" aria-hidden="true">⇄</span>
+      </button>
       {ajustando && <AjusteRelogio ajusteSeg={ajusteSeg} onFechar={() => setAjustando(false)} salvar={salvarRelogio} />}
+      {trocando && (
+        <div className="app-folha" role="dialog" aria-label="Trocar de história ou personagem">
+          <div className="app-folha-topo">
+            <strong>{quem.mestre ? 'Usar o celular como' : 'Trocar Escolhido'}</strong>
+            <button className="cel-fechar" onClick={() => setTrocando(false)} aria-label="Fechar">×</button>
+          </div>
+          <small className="app-folha-dica">{quem.historia.titulo}{quem.mestre ? ' · você pode usar qualquer personagem ou Escolhido desta história.' : ' · Escolhidos desta história.'}</small>
+          <div className="perfil-cel-personas inicio-personas">
+            {quem.personas.map((p) => (
+              <button key={p.id} className={`persona ${p.id === quem.eu.id ? 'ativa' : ''}`}
+                onClick={() => { quem.escolher(p.id); setTrocando(false) }}>
+                <Avatar p={p} tamanho={30} />
+                <span className="persona-nome">{quem.nomeDe(p)}{quem.apelidos[p.id] && <small> · {p.nome}</small>}{quem.mestre && p.tipo === 'escolhido' && <small className="persona-tipo"> · Escolhido</small>}</span>
+                {quem.mestre && quem.avisosPor[p.id] > 0 && <span className="app-badge">{quem.avisosPor[p.id]}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="perfil-cel-opcoes">
+            <button onClick={quem.trocarHistoria}>Trocar história</button>
+            <button className="sair" onClick={quem.sair}>Sair do celular</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -760,7 +794,15 @@ export default function Celular() {
               {appAberto === null ? (
                 <TelaInicial apps={appsNaTela} abrir={setAppAberto}
                   avisos={{ sussurro: naoLidasTotal }}
-                  ajusteSeg={relogioHistoria} podeAjustar={mestre} salvarRelogio={salvarRelogioHistoria} />
+                  ajusteSeg={relogioHistoria} podeAjustar={mestre} salvarRelogio={salvarRelogioHistoria}
+                  quem={{
+                    eu, historia, mestre, nomeDe: nomeChat, apelidos,
+                    personas: mestre ? [...fichasJogador, ...fichasMestre] : fichasJogador,
+                    avisosPor: naoLidasPorPersonagem, outrosAvisos: mestre ? naoLidasOutros : 0,
+                    escolher: (id) => setConfig({ ...config, euId: id }),
+                    trocarHistoria: () => setConfig({ ...config, historiaId: null, euId: null }),
+                    sair: () => setConfig(CONFIG_VAZIA),
+                  }} />
               ) : appAberto === 'corvo' ? (
                 <AppCorvo historia={historia} eu={eu} nomeDe={nomeChat} mestre={mestre} />
               ) : !aberta ? (
