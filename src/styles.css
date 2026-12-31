@@ -1646,3 +1646,8 @@ input.voz-volume { display: block; width: 90px; accent-color: var(--primaria); m
 .inicio-editar:hover { background: rgba(246,236,221,.24); }
 button.celular-barra { border: 0; padding: 0; cursor: pointer; z-index: 5; }
 button.celular-barra::before { content: ''; position: absolute; inset: -10px -20px; }
+.inicio-relogio-botao { position: relative; border: 0; background: none; padding: 0; cursor: pointer; border-radius: 18px; }
+.inicio-relogio-botao:hover .inicio-relogio strong { color: #F4A883; }
+.ajuste-relogio { display: flex; flex-direction: column; gap: 12px; padding: 6px 2px; }
+.ajuste-relogio label { display: flex; flex-direction: column; gap: 4px; font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--brilho); }
+.ajuste-relogio input { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-forte); font: inherit; font-size: .95rem; letter-spacing: 0; text-transform: none; color-scheme: dark; }

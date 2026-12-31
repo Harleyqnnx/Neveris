@@ -71,59 +71,57 @@ const APPS = [
   },
 ]
 
-function TelaInicial({ apps, setApps, avisos, abrir, ajusteSeg }) {
-  const [editando, setEditando] = useState(false)
-  const [escolhendo, setEscolhendo] = useState(false)
+function TelaInicial({ apps, avisos, abrir, ajusteSeg, podeAjustar, salvarRelogio }) {
   const naTela = apps.map((id) => APPS.find((a) => a.id === id)).filter(Boolean)
-  const fora = APPS.filter((a) => !apps.includes(a.id))
-  const segurar = useRef(null)
+  const [ajustando, setAjustando] = useState(false)
   return (
-    <div className={`inicio ${editando ? 'editando' : ''}`}
-      onClick={(e) => { if (editando && e.target === e.currentTarget) setEditando(false) }}>
-      <RelogioGrande ajusteSeg={ajusteSeg} />
+    <div className="inicio">
+      {podeAjustar
+        ? <button className="inicio-relogio-botao" onClick={() => setAjustando(true)} title="Mudar a hora e a data do celular" aria-label="Mudar a hora e a data do celular"><RelogioGrande ajusteSeg={ajusteSeg} /></button>
+        : <RelogioGrande ajusteSeg={ajusteSeg} />}
       <div className="inicio-apps">
         {naTela.map((a) => (
           <div key={a.id} className="inicio-app">
-            <button className="inicio-icone" aria-label={editando ? `${a.nome} (editando)` : `Abrir ${a.nome}`}
-              onClick={() => { if (!editando) abrir(a.id) }}
-              onPointerDown={() => { segurar.current = setTimeout(() => setEditando(true), 600) }}
-              onPointerUp={() => clearTimeout(segurar.current)} onPointerLeave={() => clearTimeout(segurar.current)}
-              onContextMenu={(e) => { e.preventDefault(); setEditando(true) }}>
+            <button className="inicio-icone" aria-label={`Abrir ${a.nome}`} onClick={() => abrir(a.id)}>
               {a.icone}
-              {!editando && avisos[a.id] > 0 && <span className="app-badge inicio-badge">{avisos[a.id]}</span>}
+              {avisos[a.id] > 0 && <span className="app-badge inicio-badge">{avisos[a.id]}</span>}
             </button>
-            {editando && <button className="inicio-remover" onClick={() => setApps(apps.filter((x) => x !== a.id))} aria-label={`Tirar ${a.nome} da tela`}>−</button>}
             <span>{a.nome}</span>
           </div>
         ))}
-        {editando && (
-          <div className="inicio-app">
-            <button className="inicio-icone inicio-mais" onClick={() => setEscolhendo(true)} aria-label="Adicionar app">+</button>
-            <span>Adicionar</span>
-          </div>
+      </div>
+      {ajustando && <AjusteRelogio ajusteSeg={ajusteSeg} onFechar={() => setAjustando(false)} salvar={salvarRelogio} />}
+    </div>
+  )
+}
+
+// janela para o mestre escolher a hora e a data do jogo
+function AjusteRelogio({ ajusteSeg, onFechar, salvar }) {
+  const d = new Date(Date.now() + (ajusteSeg || 0) * 1000)
+  const [data, setData] = useState(`${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`)
+  const [hora, setHora] = useState(`${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`)
+  const [salvando, setSalvando] = useState(false)
+  async function confirmar(real) {
+    setSalvando(true)
+    const alvo = real ? null : Math.ceil((new Date(`${data}T${hora}:00`).getTime() - Date.now()) / 1000)
+    await salvar(alvo)
+    setSalvando(false); onFechar()
+  }
+  return (
+    <div className="app-folha" role="dialog" aria-label="Hora e data do celular">
+      <div className="app-folha-topo">
+        <strong>Hora e data</strong>
+        <button className="cel-fechar" onClick={onFechar} aria-label="Fechar">×</button>
+      </div>
+      <small className="app-folha-dica">A hora do jogo nesta história. Todos os celulares dela passam a mostrar este horário, e ele continua correndo a partir daqui.</small>
+      <div className="ajuste-relogio">
+        <label>Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>
+        <label>Hora<input type="time" value={hora} onChange={(e) => setHora(e.target.value)} /></label>
+        <button className="botao" disabled={salvando || !data || !hora} onClick={() => confirmar(false)}>{salvando ? 'Salvando…' : 'Salvar'}</button>
+        {ajusteSeg !== null && ajusteSeg !== undefined && (
+          <button className="botao secundario" disabled={salvando} onClick={() => confirmar(true)}>Voltar para a hora real</button>
         )}
       </div>
-      {naTela.length === 0 && !editando && <p className="inicio-vazio">Nenhum app na tela. Toque em “Editar” para adicionar.</p>}
-      <div className="inicio-rodape">
-        <button className="inicio-editar" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar'}</button>
-      </div>
-      {escolhendo && (
-        <div className="app-folha" role="dialog" aria-label="Adicionar app">
-          <div className="app-folha-topo">
-            <strong>Adicionar app</strong>
-            <button className="cel-fechar" onClick={() => setEscolhendo(false)} aria-label="Fechar">×</button>
-          </div>
-          <div className="app-folha-lista">
-            {fora.length === 0 && <div className="app-vazio">Todos os apps já estão na tela.</div>}
-            {fora.map((a) => (
-              <button key={a.id} className="app-item" onClick={() => { setApps([...apps, a.id]); setEscolhendo(false) }}>
-                <span className="inicio-icone pequeno">{a.icone}</span>
-                <span className="app-item-texto"><strong>{a.nome}</strong></span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -272,8 +270,7 @@ export default function Celular() {
   abertaRef.current = aberta
   // tela inicial do celular: apps na tela (guardados neste aparelho) e qual app está aberto
   const [appAberto, setAppAberto] = useState(null)
-  const [appsNaTela, setAppsNaTela] = useState(() => { try { return JSON.parse(localStorage.getItem('neveris-cel-apps')) || ['sussurro'] } catch { return ['sussurro'] } })
-  useEffect(() => { try { localStorage.setItem('neveris-cel-apps', JSON.stringify(appsNaTela)) } catch { /* sem armazenamento */ } }, [appsNaTela])
+  const appsNaTela = APPS.map((a) => a.id)
   const configRef = useRef(config)
   configRef.current = config
 
@@ -287,7 +284,7 @@ export default function Celular() {
   // histórias = crônicas da categoria "História", com os personagens vinculados
   useEffect(() => {
     supabase.from('cronicas')
-      .select('id, titulo, capa_url, cronica_personagens(personagens(id, nome, slug, tipo, imagem_url, epiteto))')
+      .select('id, titulo, capa_url, relogio_ajuste_seg, cronica_personagens(personagens(id, nome, slug, tipo, imagem_url, epiteto))')
       .eq('categoria', 'historia').order('created_at', { ascending: false })
       .then(({ data }) => setHistorias((data || []).map((h) => ({
         ...h,
@@ -379,6 +376,10 @@ export default function Celular() {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversas' }, () => carregarConversas())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'celular_perfis' }, () => carregarConversas())
+      // o mestre mudou a hora/data do celular da história
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'cronicas' }, ({ new: n }) => {
+        if (n?.id) setHistorias((hs) => hs?.map((h) => (h.id === n.id ? { ...h, relogio_ajuste_seg: n.relogio_ajuste_seg } : h)))
+      })
       .subscribe()
     canalRef.current = canal
     return () => { supabase.removeChannel(canal); canalRef.current = null }
@@ -714,6 +715,16 @@ export default function Celular() {
   const conversaRelogio = aberta
     ? conversaAtual
     : (conversas.find((c) => c.id === ultimaAbertaId) || conversas[0] || null)
+  // hora do celular da história (o mestre muda pelo relógio da tela inicial); null = hora real
+  const relogioHistoria = historia?.relogio_ajuste_seg ?? null
+  // no topo: a conversa aberta com hora própria manda; senão, a da história; senão, como antes
+  const ajusteStatus = aberta && appAberto && conversaAtual?.relogio_modo === 'personalizado'
+    ? conversaAtual.relogio_ajuste_seg || 0
+    : relogioHistoria ?? (conversaRelogio?.relogio_modo === 'personalizado' ? conversaRelogio.relogio_ajuste_seg || 0 : 0)
+  async function salvarRelogioHistoria(seg) {
+    const { error } = await supabase.from('cronicas').update({ relogio_ajuste_seg: seg }).eq('id', historia.id)
+    if (!error) setHistorias((hs) => hs.map((h) => (h.id === historia.id ? { ...h, relogio_ajuste_seg: seg } : h)))
+  }
   const fotosConversa = mensagens.filter((m) => m.imagem_url && !m.apagada).slice().reverse()
 
   const minhaMensagem = (m) => m.lado === meuLado
@@ -740,15 +751,15 @@ export default function Celular() {
           <div className="celular">
             <div className="celular-tela">
               <div className="celular-status">
-                <Relogio ajusteSeg={conversaRelogio?.relogio_modo === 'personalizado' ? conversaRelogio.relogio_ajuste_seg || 0 : 0} />
+                <Relogio ajusteSeg={ajusteStatus} />
                 <span className="celular-entalhe" />
                 <span className="celular-icones">●●●● 5G ▮</span>
               </div>
 
               {appAberto === null ? (
-                <TelaInicial apps={appsNaTela} setApps={setAppsNaTela} abrir={setAppAberto}
+                <TelaInicial apps={appsNaTela} abrir={setAppAberto}
                   avisos={{ sussurro: naoLidasTotal }}
-                  ajusteSeg={conversaRelogio?.relogio_modo === 'personalizado' ? conversaRelogio.relogio_ajuste_seg || 0 : 0} />
+                  ajusteSeg={relogioHistoria} podeAjustar={mestre} salvarRelogio={salvarRelogioHistoria} />
               ) : !aberta ? (
                 <div className="app">
                   <div className="app-topo">
