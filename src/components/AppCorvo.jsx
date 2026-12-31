@@ -30,6 +30,7 @@ export default function AppCorvo({ historia, eu, nomeDe, podeApagar }) {
   const [enviando, setEnviando] = useState(false)
   const [gerando, setGerando] = useState(null) // id do post que está recebendo respostas
   const [erro, setErro] = useState('')
+  const [falhou, setFalhou] = useState(null) // post cujas respostas da IA falharam
 
   const porId = useMemo(() => Object.fromEntries((historia?.personagens || []).map((p) => [p.id, p])), [historia])
 
@@ -53,14 +54,16 @@ export default function AppCorvo({ historia, eu, nomeDe, podeApagar }) {
   const postAberto = aberto && (posts || []).find((p) => p.id === aberto)
 
   async function pedirRespostas(postId) {
-    setGerando(postId); setErro('')
+    setGerando(postId); setErro(''); setFalhou(null)
     const { data, error } = await supabase.functions.invoke('corvo-responder', { body: { post_id: postId, quantidade: 3 } })
     setGerando(null)
     if (error) {
       let info = null
       try { info = await error.context?.json?.() } catch { /* sem corpo */ }
+      if (info?.erro !== 'sem_chave') setFalhou(postId)
       setErro(info?.erro === 'sem_chave'
         ? 'A IA ainda não está ligada: falta colocar a chave do Gemini no Supabase.'
+        : info?.erro === 'lotado' ? info.mensagem
         : 'A IA não conseguiu responder agora' + (info?.mensagem ? `: ${info.mensagem}` : '.'))
       return
     }
@@ -125,7 +128,12 @@ export default function AppCorvo({ historia, eu, nomeDe, podeApagar }) {
         <small>{nomeDe(eu)}</small>
       </div>
 
-      {erro && <p className="corvo-erro">{erro}</p>}
+      {erro && (
+        <div className="corvo-erro">
+          <span>{erro}</span>
+          {falhou && <button className="botao pequeno secundario" disabled={Boolean(gerando)} onClick={() => pedirRespostas(falhou)}>Tentar de novo</button>}
+        </div>
+      )}
 
       {!postAberto ? (
         <>

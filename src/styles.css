@@ -1685,3 +1685,4 @@ button.celular-barra::before { content: ''; position: absolute; inset: -10px -20
 .corvo-gerando { padding: 10px 14px; font-size: .8rem; color: #F4A883; animation: corvo-pulso 1.4s ease-in-out infinite; }
 @keyframes corvo-pulso { 50% { opacity: .45; } }
 .corvo-fio-acoes { display: flex; justify-content: center; padding: 10px; }
+.corvo-erro { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }

@@ -18,22 +18,42 @@ Junkert (metrópole industrial moderna), Terraviva (megalópole moderna, inspira
 Asgor (planície agro-urbana), Santo Monte (cidade sagrada de altitude, influência católica), Betum (cidade tropical e pantanal, inspirada no Brasil),
 e as ilhas Morsena e Típora.`
 
-let modeloEscolhido: string | null = null
-async function escolherModelo(chave: string) {
+let modelosCache: string[] | null = null
+async function listarModelos(chave: string) {
   const fixo = Deno.env.get('GEMINI_MODEL')
-  if (fixo) return fixo
-  if (modeloEscolhido) return modeloEscolhido
-  // pega o modelo "flash" mais novo disponível para esta chave
+  if (modelosCache) return modelosCache
+  // modelos "flash" e "flash-lite" desta chave, do mais novo ao mais antigo; usados em sequência se um estiver lotado
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${chave}`)
   const d = await r.json()
   const nomes: string[] = (d.models || [])
     .filter((m: any) => (m.supportedGenerationMethods || []).includes('generateContent'))
     .map((m: any) => String(m.name).replace('models/', ''))
-    .filter((n: string) => /^gemini-[\d.]+-flash$/.test(n) || n === 'gemini-flash-latest')
+    .filter((n: string) => /^gemini-[\d.]+-flash(-lite)?$/.test(n))
   const versao = (n: string) => parseFloat(n.match(/gemini-([\d.]+)/)?.[1] || '0')
-  nomes.sort((a, b) => versao(b) - versao(a))
-  modeloEscolhido = nomes.find((n) => n !== 'gemini-flash-latest') || nomes[0] || 'gemini-flash-latest'
-  return modeloEscolhido
+  nomes.sort((x, y) => versao(y) - versao(x) || (x.includes('lite') ? 1 : -1))
+  const lista = [...(fixo ? [fixo] : []), ...nomes, 'gemini-flash-latest', 'gemini-flash-lite-latest']
+  modelosCache = [...new Set(lista)].slice(0, 6)
+  return modelosCache
+}
+
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
+async function gerar(chave: string, corpo: unknown) {
+  const modelos = await listarModelos(chave)
+  let ultimo = { status: 0, mensagem: '', modelo: '' }
+  for (const modelo of modelos) {
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${chave}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (r.ok) return { ok: true as const, d, modelo }
+      ultimo = { status: r.status, mensagem: d?.error?.message || '', modelo }
+      if (r.status === 404 || r.status === 400) break // modelo indisponível para esta chave: próximo
+      if (r.status === 403 || r.status === 401) return { ok: false as const, ...ultimo } // chave com problema
+      await espera(tentativa === 0 ? 1500 : 0) // lotado (503) ou limite (429): espera um pouco ou troca de modelo
+    }
+  }
+  return { ok: false as const, ...ultimo }
 }
 
 Deno.serve(async (req) => {
@@ -75,17 +95,17 @@ Escreva em português do Brasil, no tom de rede social: frases curtas, gírias o
 Pode citar as regiões de Neveris quando fizer sentido. Mantenha tudo adequado e sem conteúdo explícito.
 Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "handle_sem_arroba_minusculo", "texto": "..."}.`
 
-    const modelo = await escolherModelo(chave)
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${chave}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 1.0 },
-      }),
+    const g = await gerar(chave, {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 1.0 },
     })
-    const d = await r.json()
-    if (!r.ok) return json({ erro: 'gemini', mensagem: d?.error?.message || 'O Gemini recusou o pedido.', modelo }, 502)
+    if (!g.ok) {
+      const lotado = g.status === 503 || g.status === 429
+      return json({ erro: lotado ? 'lotado' : 'gemini', status: g.status, mensagem: lotado
+        ? 'Os servidores grátis do Gemini estão cheios agora. Tente de novo em alguns minutos.'
+        : (g.mensagem || 'O Gemini recusou o pedido.'), modelo: g.modelo }, 502)
+    }
+    const { d, modelo } = g
     const texto = d?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') || '[]'
     let lista: any[] = []
     try { lista = JSON.parse(texto) } catch { lista = [] }
