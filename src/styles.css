@@ -1388,8 +1388,9 @@ a.tag:hover, button.tag:hover { border-color: var(--brilho); color: var(--brilho
 .tela-espera p { margin: 0; color: #f6ecdd; }
 .tela-barra { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px;
   border-radius: 14px; background: rgba(18, 14, 24, .72); backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; }
-.tela-palco:hover .tela-barra, .tela-palco:focus-within .tela-barra, .tela-palco.sem-video .tela-barra { opacity: 1; }
-@media (hover: none) { .tela-barra { opacity: 1; } }
+.tela-palco.barra-visivel .tela-barra, .tela-palco.sem-video .tela-barra { opacity: 1; }
+.tela-palco:not(.barra-visivel):not(.sem-video) { cursor: none; }
+.tela-palco:not(.barra-visivel):not(.sem-video) .tela-barra { pointer-events: none; }
 .tela-info { flex: 1; min-width: 0; color: #f6ecdd; font-size: .82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tela-botao { border: 1px solid rgba(246, 236, 221, .3); background: transparent; color: #f6ecdd; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
 .tela-botao:hover { border-color: var(--brilho); color: var(--brilho); }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTela } from '../lib/tela'
 import { Estrela } from './Icones'
 
@@ -32,6 +32,31 @@ export default function TransmissaoTela() {
   }, [fluxo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setMudo(true) }, [t.remoto])
+
+  // a barra aparece com qualquer movimento ou toque e some depois de um tempo parado
+  const [barraVisivel, setBarraVisivel] = useState(true)
+  const relogioBarra = useRef(null)
+  const barra = useRef(null)
+  const ponteiro = useRef(null) // última posição do mouse, para saber se ele ainda está em cima da barra
+  const mexeu = useCallback((e) => {
+    if (e?.clientX !== undefined) ponteiro.current = { x: e.clientX, y: e.clientY }
+    setBarraVisivel(true)
+    clearTimeout(relogioBarra.current)
+    const esconder = () => {
+      const p = ponteiro.current
+      const embaixo = p && document.elementFromPoint(p.x, p.y)
+      if (embaixo && barra.current?.contains(embaixo)) relogioBarra.current = setTimeout(esconder, 1000)
+      else setBarraVisivel(false)
+    }
+    relogioBarra.current = setTimeout(esconder, 2500)
+  }, [])
+  useEffect(() => { mexeu(); return () => clearTimeout(relogioBarra.current) }, [fluxo, mexeu])
+  // entrar ou sair da tela cheia mostra a barra e recomeça a contagem
+  useEffect(() => {
+    const f = () => mexeu()
+    document.addEventListener('fullscreenchange', f)
+    return () => document.removeEventListener('fullscreenchange', f)
+  }, [mexeu])
 
   function telaCheia() {
     const el = caixa.current
@@ -90,7 +115,9 @@ export default function TransmissaoTela() {
       )}
 
       {aoVivo && (
-        <div className={`tela-palco ${fluxo ? "" : "sem-video"}`} ref={caixa}>
+        <div className={`tela-palco ${fluxo ? '' : 'sem-video'} ${barraVisivel ? 'barra-visivel' : ''}`} ref={caixa}
+          onPointerMove={mexeu} onPointerDown={mexeu} onTouchStart={mexeu} onKeyDown={mexeu}
+          onMouseLeave={() => { clearTimeout(relogioBarra.current); setBarraVisivel(false) }}>
           <video ref={video} autoPlay playsInline muted={t.transmitindo ? true : mudo} />
           {!fluxo && (
             <div className="tela-espera">
@@ -98,7 +125,7 @@ export default function TransmissaoTela() {
               <p>{t.conectando ? 'Conectando à transmissão…' : 'Esperando a transmissão…'}</p>
             </div>
           )}
-          <div className="tela-barra">
+          <div className="tela-barra" ref={barra} onFocus={() => mexeu()}>
             <span className="tela-info">
               {t.transmitindo
                 ? `Você está transmitindo · ${t.assistindo === 1 ? '1 pessoa assistindo' : `${t.assistindo} pessoas assistindo`}`
