@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { enviarImagem, supabase } from '../lib/supabase'
 
 // Corvo: app de posts (parecido com o Twitter) do Celular.
-// Posts e respostas são da história escolhida; a IA (Gemini) responde aos posts com perfis inventados.
+// Abas: Início (todos os posts da história), Pessoas (personagens da história) e Perfil (o seu).
+// A IA (Gemini, Edge Function corvo-responder) responde aos posts com perfis inventados de moradores de Neveris.
 
 const LIMITE = 280
 
@@ -14,30 +15,129 @@ function tempo(iso) {
   return new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
 }
 
-const handleDe = (p) => (p?.slug || p?.nome || 'perfil').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+export const handleDe = (nome) => (nome || 'perfil').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'perfil'
 
-function Foto({ post, pessoa }) {
-  if (pessoa?.imagem_url) return <img className="corvo-foto" src={pessoa.imagem_url} alt="" />
-  const nome = post.autor_nome || pessoa?.nome || '?'
-  return <span className="corvo-foto letra" style={{ background: post.autor_cor || '#7A6D7F' }}>{nome.trim().charAt(0).toUpperCase()}</span>
+// chave de perfil: id do personagem, ou "ia:usuario" para os moradores inventados
+const chaveDe = (p) => (p.autor_personagem_id ? p.autor_personagem_id : `ia:${p.autor_usuario}`)
+
+function Foto({ img, nome, cor, tamanho = 38, onClick }) {
+  const estilo = { width: tamanho, height: tamanho }
+  const conteudo = img
+    ? <img className="corvo-foto" src={img} alt="" style={estilo} />
+    : <span className="corvo-foto letra" style={{ ...estilo, background: cor || '#7A6D7F', fontSize: tamanho * 0.42 }}>{(nome || '?').trim().charAt(0).toUpperCase()}</span>
+  return onClick
+    ? <button type="button" className="corvo-foto-botao" onClick={onClick} aria-label={`Ver o perfil de ${nome}`}>{conteudo}</button>
+    : <span className="corvo-foto-botao">{conteudo}</span>
 }
 
-export default function AppCorvo({ historia, eu, nomeDe, podeApagar }) {
-  const [posts, setPosts] = useState(null)
-  const [aberto, setAberto] = useState(null) // id do post com a conversa aberta
+// campo de escrever (post novo ou resposta), com foto por botão, colar (Ctrl+V) ou arrastar
+function Escrever({ placeholder, rotulo, botao, comOpcaoIa, comIa, setComIa, enviar, enviando }) {
   const [texto, setTexto] = useState('')
+  const [foto, setFoto] = useState(null) // { arquivo, url }
+  const inputRef = useRef(null)
+  const escolher = (arquivo) => {
+    if (!arquivo || !arquivo.type.startsWith('image/')) return
+    setFoto((f) => { if (f) URL.revokeObjectURL(f.url); return { arquivo, url: URL.createObjectURL(arquivo) } })
+  }
+  async function mandar(e) {
+    e.preventDefault()
+    if ((!texto.trim() && !foto) || enviando) return
+    const ok = await enviar(texto.trim(), foto?.arquivo)
+    if (ok) { setTexto(''); if (foto) URL.revokeObjectURL(foto.url); setFoto(null) }
+  }
+  return (
+    <form className="corvo-escrever" onSubmit={mandar}
+      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); escolher(e.dataTransfer.files?.[0]) }}>
+      <textarea value={texto} onChange={(e) => setTexto(e.target.value.slice(0, LIMITE))} rows={2}
+        placeholder={placeholder} aria-label={rotulo}
+        onPaste={(e) => { const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/')); if (f) { e.preventDefault(); escolher(f) } }} />
+      {foto && (
+        <div className="corvo-foto-pendente">
+          <img src={foto.url} alt="Foto escolhida" />
+          <button type="button" onClick={() => { URL.revokeObjectURL(foto.url); setFoto(null) }} aria-label="Tirar a foto">✕</button>
+        </div>
+      )}
+      <div className="corvo-escrever-linha">
+        <button type="button" className="corvo-icone-botao" onClick={() => inputRef.current?.click()} aria-label="Adicionar foto" title="Adicionar foto">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>
+        </button>
+        <input ref={inputRef} type="file" accept="image/*" hidden onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = '' }} />
+        {comOpcaoIa && <label className="corvo-ia-opcao"><input type="checkbox" checked={comIa} onChange={(e) => setComIa(e.target.checked)} /> Respostas da IA</label>}
+        <span className="corvo-contador">{LIMITE - texto.length}</span>
+        <button className="botao pequeno" disabled={enviando || (!texto.trim() && !foto)}>{enviando ? '…' : botao}</button>
+      </div>
+    </form>
+  )
+}
+
+function EditarPerfil({ historia, pessoa, info, onSalvo, onCancelar }) {
+  const [bio, setBio] = useState(info?.corvo_bio || '')
+  const [capa, setCapa] = useState(info?.corvo_capa_url || null)
+  const [arquivo, setArquivo] = useState(null)
+  const [salvando, setSalvando] = useState(false)
+  const [msg, setMsg] = useState('')
+  const inputRef = useRef(null)
+  const previa = useMemo(() => (arquivo ? URL.createObjectURL(arquivo) : null), [arquivo])
+  async function salvar(e) {
+    e.preventDefault()
+    setSalvando(true); setMsg('')
+    let url = capa
+    try { if (arquivo) url = await enviarImagem(arquivo, 'corvo') } catch (er) { setSalvando(false); setMsg('Falha ao enviar a capa: ' + (er.message || er)); return }
+    const linha = { cronica_id: historia.id, personagem_id: pessoa.id, corvo_bio: bio.trim() || null, corvo_capa_url: url, updated_at: new Date().toISOString() }
+    const { error } = await supabase.from('celular_perfis').upsert(linha, { onConflict: 'cronica_id,personagem_id' })
+    setSalvando(false)
+    if (error) { setMsg('Não foi possível salvar: ' + error.message); return }
+    onSalvo(linha)
+  }
+  return (
+    <form className="corvo-editar-form" onSubmit={salvar}>
+      <label htmlFor="corvo-bio">Bio</label>
+      <textarea id="corvo-bio" rows={3} maxLength={160} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Fale um pouco sobre você…" />
+      <small className="corvo-contador">{160 - bio.length}</small>
+      <span className="corvo-rotulo">Capa</span>
+      <div className="corvo-capa-acoes">
+        {(previa || capa) && <img src={previa || capa} alt="Capa" />}
+        <button type="button" className="botao pequeno secundario" onClick={() => inputRef.current?.click()}>{previa || capa ? 'Trocar capa' : 'Escolher capa'}</button>
+        {(previa || capa) && <button type="button" className="botao pequeno secundario" onClick={() => { setArquivo(null); setCapa(null) }}>Tirar</button>}
+        <input ref={inputRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setArquivo(f); e.target.value = '' }} />
+      </div>
+      <small className="suave">A foto do perfil é a imagem da ficha, e o nome segue o apelido do Sussurro.</small>
+      {msg && <p className="corvo-erro">{msg}</p>}
+      <div className="corvo-editar-botoes">
+        <button type="button" className="botao pequeno secundario" onClick={onCancelar}>Cancelar</button>
+        <button className="botao pequeno" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
+      </div>
+    </form>
+  )
+}
+
+export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
+  const [posts, setPosts] = useState(null)
+  const [perfis, setPerfis] = useState({}) // personagem_id -> { corvo_bio, corvo_capa_url }
+  const [aba, setAba] = useState('inicio')
+  const [pilha, setPilha] = useState([]) // telas por cima da aba: {tipo:'post', id} | {tipo:'perfil', chave}
+  const [secao, setSecao] = useState('posts') // seção do perfil aberto
   const [comIa, setComIa] = useState(true)
   const [enviando, setEnviando] = useState(false)
-  const [gerando, setGerando] = useState(null) // id do post que está recebendo respostas
+  const [gerando, setGerando] = useState(null)
   const [erro, setErro] = useState('')
-  const [falhou, setFalhou] = useState(null) // post cujas respostas da IA falharam
+  const [falhou, setFalhou] = useState(null)
+  const [apagar, setApagar] = useState(null) // post a confirmar
+  const [ampliada, setAmpliada] = useState(null) // url da foto em tela cheia
+  const [editando, setEditando] = useState(false)
 
-  const porId = useMemo(() => Object.fromEntries((historia?.personagens || []).map((p) => [p.id, p])), [historia])
+  const personagens = useMemo(() => historia?.personagens || [], [historia])
+  const porId = useMemo(() => Object.fromEntries(personagens.map((p) => [p.id, p])), [personagens])
 
   const carregar = useCallback(async () => {
     if (!historia) return
-    const { data } = await supabase.from('corvo_posts').select('*').eq('cronica_id', historia.id).order('created_at', { ascending: false }).limit(300)
+    const [{ data }, { data: ps }] = await Promise.all([
+      supabase.from('corvo_posts').select('*').eq('cronica_id', historia.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('celular_perfis').select('personagem_id, corvo_bio, corvo_capa_url').eq('cronica_id', historia.id),
+    ])
     setPosts(data || [])
+    setPerfis(Object.fromEntries((ps || []).map((x) => [x.personagem_id, x])))
   }, [historia])
 
   useEffect(() => { carregar() }, [carregar])
@@ -49,9 +149,37 @@ export default function AppCorvo({ historia, eu, nomeDe, podeApagar }) {
     return () => { supabase.removeChannel(ch) }
   }, [historia, carregar])
 
-  const principais = (posts || []).filter((p) => !p.resposta_a)
-  const respostasDe = (id) => (posts || []).filter((p) => p.resposta_a === id).sort((a, b) => a.created_at.localeCompare(b.created_at))
-  const postAberto = aberto && (posts || []).find((p) => p.id === aberto)
+  // ESC fecha a foto, a confirmação, a edição ou a tela de cima
+  useEffect(() => {
+    const f = (e) => {
+      if (e.key !== 'Escape') return
+      if (ampliada) setAmpliada(null)
+      else if (apagar) setApagar(null)
+      else if (editando) setEditando(false)
+      else if (pilha.length) setPilha((p) => p.slice(0, -1))
+      else return
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', f, true)
+    return () => window.removeEventListener('keydown', f, true)
+  }, [ampliada, apagar, editando, pilha.length])
+
+  const lista = posts || []
+  const principais = lista.filter((p) => !p.resposta_a)
+  const respostasDe = (id) => lista.filter((p) => p.resposta_a === id).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const postPorId = (id) => lista.find((p) => p.id === id)
+
+  function autor(p) {
+    const pessoa = p.autor_personagem_id ? porId[p.autor_personagem_id] : null
+    return { nome: pessoa ? nomeDe(pessoa) : p.autor_nome, usuario: pessoa ? handleDe(nomeDe(pessoa)) : p.autor_usuario, img: pessoa?.imagem_url, cor: p.autor_cor }
+  }
+  // cada um apaga o que escreveu (jogador ou mestre); o mestre também apaga o resto, como as respostas da IA
+  const podeApagar = (p) => p.autor_personagem_id === eu?.id || mestre
+
+  const topo = pilha[pilha.length - 1]
+  const abrirPerfil = (chave) => { setEditando(false); setSecao(String(chave).startsWith('ia:') ? 'respostas' : 'posts'); setPilha((p) => [...p, { tipo: 'perfil', chave }]) }
+  const abrirPost = (id) => setPilha((p) => [...p, { tipo: 'post', id }])
+  const irPara = (a) => { setAba(a); setPilha([]); setEditando(false); setSecao('posts') }
 
   async function pedirRespostas(postId) {
     setGerando(postId); setErro(''); setFalhou(null)
@@ -64,115 +192,251 @@ export default function AppCorvo({ historia, eu, nomeDe, podeApagar }) {
       setErro(info?.erro === 'sem_chave'
         ? 'A IA ainda não está ligada: falta colocar a chave do Gemini no Supabase.'
         : info?.erro === 'lotado' ? info.mensagem
-        : 'A IA não conseguiu responder agora' + (info?.mensagem ? `: ${info.mensagem}` : '.'))
+          : 'A IA não conseguiu responder agora' + (info?.mensagem ? `: ${info.mensagem}` : '.'))
       return
     }
     if (data?.respostas) carregar()
   }
 
-  async function postar(e, respostaA = null) {
-    e?.preventDefault()
-    const t = texto.trim()
-    if (!t || !eu) return
+  async function postar(texto, arquivo, respostaA = null) {
+    if (!eu) return false
     setEnviando(true); setErro('')
+    let imagem_url = null
+    if (arquivo) {
+      try { imagem_url = await enviarImagem(arquivo, 'corvo') } catch (e) {
+        setEnviando(false); setErro('Não foi possível enviar a foto: ' + (e.message || e)); return false
+      }
+    }
     const { data, error } = await supabase.from('corvo_posts').insert({
       cronica_id: historia.id, resposta_a: respostaA, autor_personagem_id: eu.id,
-      autor_nome: nomeDe(eu), autor_usuario: handleDe(eu), texto: t.slice(0, LIMITE),
+      autor_nome: nomeDe(eu), autor_usuario: handleDe(nomeDe(eu)), texto: texto.slice(0, LIMITE), imagem_url,
     }).select().single()
     setEnviando(false)
-    if (error) { setErro('Não foi possível postar: ' + error.message); return }
-    setTexto('')
-    setPosts((ps) => [data, ...(ps || [])])
+    if (error) { setErro('Não foi possível postar: ' + error.message); return false }
+    setPosts((ps) => [data, ...(ps || []).filter((x) => x.id !== data.id)])
     if (!respostaA && comIa) pedirRespostas(data.id)
+    return true
   }
 
-  async function apagar(p) {
-    if (!window.confirm('Apagar este post' + (p.resposta_a ? '' : ' e as respostas dele') + '?')) return
-    await supabase.from('corvo_posts').delete().eq('id', p.id)
-    if (aberto === p.id) setAberto(null)
-    carregar()
+  async function confirmarApagar() {
+    const p = apagar
+    setApagar(null)
+    const { error } = await supabase.from('corvo_posts').delete().eq('id', p.id)
+    if (error) { setErro('Não foi possível apagar: ' + error.message); return }
+    setPosts((ps) => (ps || []).filter((x) => x.id !== p.id && x.resposta_a !== p.id))
+    setPilha((pl) => pl.filter((t) => !(t.tipo === 'post' && t.id === p.id)))
   }
 
-  function Post({ p, destaque }) {
-    const pessoa = p.autor_personagem_id ? porId[p.autor_personagem_id] : null
+  // ---------- peças (chamadas como funções, para os campos de texto não perderem o que foi digitado) ----------
+  function post(p, { destaque = false, contexto = false } = {}) {
+    const a = autor(p)
     const n = respostasDe(p.id).length
+    const pai = contexto && p.resposta_a ? postPorId(p.resposta_a) : null
+    const verPerfil = (e) => { e.stopPropagation(); abrirPerfil(chaveDe(p)) }
     return (
-      <article className={`corvo-post ${destaque ? 'destaque' : ''}`} onClick={() => { if (!p.resposta_a && !destaque) setAberto(p.id) }}>
-        <Foto post={p} pessoa={pessoa} />
+      <article key={p.id} className={`corvo-post ${destaque ? 'destaque' : ''}`} onClick={() => { if (!destaque) abrirPost(p.resposta_a || p.id) }}>
+        <Foto img={a.img} nome={a.nome} cor={a.cor} onClick={verPerfil} />
         <div className="corvo-post-corpo">
           <div className="corvo-post-topo">
-            <strong>{p.autor_nome || pessoa?.nome}</strong>
-            <span>@{p.autor_usuario}</span>
+            <button type="button" className="corvo-nome" onClick={verPerfil}>{a.nome}</button>
+            <span>@{a.usuario}</span>
             <span>· {tempo(p.created_at)}</span>
           </div>
-          <p>{p.texto}</p>
+          {pai && <small className="corvo-respondendo">respondendo a <b>@{autor(pai).usuario}</b></small>}
+          {p.texto && <p>{p.texto}</p>}
+          {p.imagem_url && (
+            <button type="button" className="corvo-imagem" onClick={(e) => { e.stopPropagation(); setAmpliada(p.imagem_url) }} aria-label="Ver a foto">
+              <img src={p.imagem_url} alt="" loading="lazy" />
+            </button>
+          )}
           <div className="corvo-post-acoes">
             {!p.resposta_a && <span title="Respostas">💬 {n}</span>}
             {p.ia && <span className="corvo-ia" title="Perfil gerado pela IA">perfil gerado</span>}
-            {podeApagar && <button onClick={(e) => { e.stopPropagation(); apagar(p) }} aria-label="Apagar post" title="Apagar">🗑</button>}
+            {podeApagar(p) && (
+              <button type="button" onClick={(e) => { e.stopPropagation(); setApagar(p) }} aria-label="Apagar post" title="Apagar">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+              </button>
+            )}
           </div>
         </div>
       </article>
     )
   }
+  const escrevendoIa = (id) => gerando === id && <div className="corvo-gerando">✦ A IA está escrevendo respostas…</div>
+
+  function telaInicio() {
+    return (
+      <>
+        <Escrever key="novo" placeholder="O que está acontecendo em Neveris?" rotulo="Novo post" botao="Postar"
+          comOpcaoIa comIa={comIa} setComIa={setComIa} enviando={enviando} enviar={(t, f) => postar(t, f)} />
+        <div className="corvo-feed">
+          {posts === null && <div className="app-vazio">Carregando…</div>}
+          {posts && principais.length === 0 && <div className="app-vazio">Nenhum post ainda nesta história.<br />Escreva o primeiro!</div>}
+          {principais.map((p) => <Fragment key={p.id}>{post(p)}{escrevendoIa(p.id)}</Fragment>)}
+        </div>
+      </>
+    )
+  }
+
+  function telaPost(id) {
+    const p = postPorId(id)
+    if (!p) return <div className="app-vazio">{posts === null ? 'Carregando…' : 'Este post foi apagado.'}</div>
+    return (
+      <div className="corvo-feed">
+        {post(p, { destaque: true })}
+        {respostasDe(p.id).map((r) => post(r))}
+        {escrevendoIa(p.id)}
+        <div className="corvo-fio-acoes">
+          <button className="botao pequeno secundario" disabled={gerando === p.id} onClick={() => pedirRespostas(p.id)}>✦ Gerar mais respostas</button>
+        </div>
+        <Escrever key={'resp-' + p.id} placeholder={`Responder como ${nomeDe(eu)}…`} rotulo="Responder" botao="Responder"
+          enviando={enviando} enviar={(t, f) => postar(t, f, p.id)} />
+      </div>
+    )
+  }
+
+  function telaPessoas() {
+    const contagem = (id) => principais.filter((p) => p.autor_personagem_id === id).length
+    return (
+      <div className="corvo-feed">
+        <p className="corvo-secao">Personagens de “{historia.titulo}”</p>
+        {personagens.map((pe) => (
+          <button key={pe.id} className="corvo-pessoa" onClick={() => abrirPerfil(pe.id)}>
+            <Foto img={pe.imagem_url} nome={nomeDe(pe)} tamanho={44} />
+            <span className="corvo-pessoa-info">
+              <strong>{nomeDe(pe)}{pe.id === eu.id && <small> · você</small>}</strong>
+              <small>@{handleDe(nomeDe(pe))} · {pe.tipo === 'escolhido' ? 'Escolhido' : 'Personagem'}</small>
+              {perfis[pe.id]?.corvo_bio && <span className="corvo-pessoa-bio">{perfis[pe.id].corvo_bio}</span>}
+            </span>
+            <span className="corvo-pessoa-num">{contagem(pe.id)}<small>posts</small></span>
+          </button>
+        ))}
+      </div>
+    )
+  }
+
+  function telaPerfil(chave) {
+    const ia = String(chave).startsWith('ia:')
+    const pessoa = ia ? null : porId[chave]
+    const deles = lista.filter((p) => chaveDe(p) === chave)
+    const exemplo = deles[0]
+    if (!pessoa && !exemplo) return <div className="app-vazio">Perfil não encontrado.</div>
+    const nome = pessoa ? nomeDe(pessoa) : exemplo.autor_nome
+    const usuario = pessoa ? handleDe(nome) : exemplo.autor_usuario
+    const meu = pessoa?.id === eu.id
+    const info = pessoa ? perfis[pessoa.id] : null
+    const nPosts = deles.filter((p) => !p.resposta_a).length
+    const nResp = deles.filter((p) => p.resposta_a).length
+    const nFotos = deles.filter((p) => p.imagem_url).length
+    const itens = secao === 'posts' ? deles.filter((p) => !p.resposta_a) : secao === 'respostas' ? deles.filter((p) => p.resposta_a) : deles.filter((p) => p.imagem_url)
+    return (
+      <div className="corvo-feed">
+        <div className={`corvo-capa ${info?.corvo_capa_url ? 'com-imagem' : ''}`}
+          style={info?.corvo_capa_url ? { backgroundImage: `url("${info.corvo_capa_url}")` } : undefined}
+          onClick={() => info?.corvo_capa_url && setAmpliada(info.corvo_capa_url)} />
+        <div className="corvo-perfil-cabeca">
+          <span className="corvo-perfil-foto">
+            <Foto img={pessoa?.imagem_url} nome={nome} cor={exemplo?.autor_cor} tamanho={72}
+              onClick={pessoa?.imagem_url ? () => setAmpliada(pessoa.imagem_url) : undefined} />
+          </span>
+          {meu && !editando && <button className="botao pequeno secundario corvo-editar" onClick={() => setEditando(true)}>Editar perfil</button>}
+        </div>
+        {editando && meu ? (
+          <EditarPerfil key={'ed-' + pessoa.id} historia={historia} pessoa={pessoa} info={info} onCancelar={() => setEditando(false)}
+            onSalvo={(linha) => { setPerfis((p) => ({ ...p, [pessoa.id]: { ...(p[pessoa.id] || {}), ...linha } })); setEditando(false) }} />
+        ) : (
+          <div className="corvo-perfil-info">
+            <strong>{nome}</strong>
+            <small>@{usuario}{pessoa ? ` · ${pessoa.tipo === 'escolhido' ? 'Escolhido' : 'Personagem'}` : ' · morador de Neveris'}</small>
+            {info?.corvo_bio ? <p>{info.corvo_bio}</p> : pessoa?.epiteto ? <p className="suave">{pessoa.epiteto}</p> : null}
+            {ia && <span className="corvo-ia">perfil gerado pela IA</span>}
+            <div className="corvo-perfil-numeros">
+              <span><b>{nPosts}</b> posts</span>
+              <span><b>{nResp}</b> respostas</span>
+              <span><b>{nFotos}</b> fotos</span>
+            </div>
+          </div>
+        )}
+        <div className="corvo-abas-perfil" role="tablist">
+          {[['posts', 'Posts'], ['respostas', 'Respostas'], ['midia', 'Mídia']].map(([id, r]) => (
+            <button key={id} role="tab" aria-selected={secao === id} className={secao === id ? 'ativa' : ''} onClick={() => setSecao(id)}>{r}</button>
+          ))}
+        </div>
+        {secao === 'midia' ? (
+          itens.length ? (
+            <div className="corvo-grade-midia">
+              {itens.map((p) => <button key={p.id} onClick={() => setAmpliada(p.imagem_url)} aria-label="Ver a foto"><img src={p.imagem_url} alt="" loading="lazy" /></button>)}
+            </div>
+          ) : <div className="app-vazio">Nenhuma foto ainda.</div>
+        ) : itens.length ? itens.map((p) => post(p, { contexto: true }))
+          : <div className="app-vazio">{secao === 'posts' ? 'Nenhum post ainda.' : 'Nenhuma resposta ainda.'}</div>}
+      </div>
+    )
+  }
 
   if (!historia || !eu) return null
+
+  const nomeDoPerfil = (chave) => { const pe = porId[chave]; if (pe) return nomeDe(pe); return lista.find((p) => chaveDe(p) === chave)?.autor_nome || 'Perfil' }
+  const titulo = topo?.tipo === 'post' ? 'Post' : topo?.tipo === 'perfil' ? nomeDoPerfil(topo.chave)
+    : aba === 'pessoas' ? 'Pessoas' : aba === 'perfil' ? 'Seu perfil' : 'Corvo'
 
   return (
     <div className="app corvo">
       <div className="corvo-topo">
-        {postAberto
-          ? <button className="chat-voltar" onClick={() => setAberto(null)} aria-label="Voltar">‹</button>
+        {topo
+          ? <button className="chat-voltar" onClick={() => { setEditando(false); setSecao('posts'); setPilha((p) => p.slice(0, -1)) }} aria-label="Voltar">‹</button>
           : <span className="corvo-logo" aria-hidden="true">{ICONE_CORVO}</span>}
-        <strong>{postAberto ? 'Post' : 'Corvo'}</strong>
+        <strong>{titulo}</strong>
         <small>{nomeDe(eu)}</small>
       </div>
 
       {erro && (
         <div className="corvo-erro">
           <span>{erro}</span>
-          {falhou && <button className="botao pequeno secundario" disabled={Boolean(gerando)} onClick={() => pedirRespostas(falhou)}>Tentar de novo</button>}
+          <span className="corvo-erro-botoes">
+            {falhou && <button className="botao pequeno secundario" disabled={Boolean(gerando)} onClick={() => pedirRespostas(falhou)}>Tentar de novo</button>}
+            <button className="botao pequeno secundario" onClick={() => { setErro(''); setFalhou(null) }}>Fechar</button>
+          </span>
         </div>
       )}
 
-      {!postAberto ? (
-        <>
-          <form className="corvo-escrever" onSubmit={postar}>
-            <textarea value={texto} onChange={(e) => setTexto(e.target.value.slice(0, LIMITE))} rows={2}
-              placeholder="O que está acontecendo em Neveris?" aria-label="Novo post" />
-            <div className="corvo-escrever-linha">
-              <label className="corvo-ia-opcao"><input type="checkbox" checked={comIa} onChange={(e) => setComIa(e.target.checked)} /> Respostas da IA</label>
-              <span className="corvo-contador">{LIMITE - texto.length}</span>
-              <button className="botao pequeno" disabled={enviando || !texto.trim()}>{enviando ? '…' : 'Postar'}</button>
+      <div className="corvo-corpo">
+        {topo?.tipo === 'post' ? telaPost(topo.id)
+          : topo?.tipo === 'perfil' ? telaPerfil(topo.chave)
+            : aba === 'pessoas' ? telaPessoas()
+              : aba === 'perfil' ? telaPerfil(eu.id)
+                : telaInicio()}
+      </div>
+
+      <nav className="corvo-abas" aria-label="Seções do Corvo">
+        {[
+          ['inicio', 'Início', <path key="i" d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />],
+          ['pessoas', 'Pessoas', <g key="p"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" /><circle cx="17" cy="9" r="2.4" /><path d="M16.5 14.6c2.3.3 4 2 4.5 4.6" /></g>],
+          ['perfil', 'Perfil', <g key="u"><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20.5c.8-4 3.8-6.4 7.5-6.4s6.7 2.4 7.5 6.4" /></g>],
+        ].map(([id, rotulo, desenho]) => (
+          <button key={id} className={aba === id && !pilha.length ? 'ativa' : ''} onClick={() => irPara(id)} aria-label={rotulo}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{desenho}</svg>
+            <span>{rotulo}</span>
+          </button>
+        ))}
+      </nav>
+
+      {apagar && (
+        <div className="corvo-modal" onClick={() => setApagar(null)}>
+          <div className="corvo-modal-caixa" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Apagar post">
+            <strong>Apagar {apagar.resposta_a ? 'esta resposta' : 'este post'}?</strong>
+            <p>{apagar.resposta_a ? 'Ela some para todos.' : 'O post e as respostas dele somem para todos.'} Não dá para desfazer.</p>
+            <div>
+              <button className="botao pequeno secundario" onClick={() => setApagar(null)}>Cancelar</button>
+              <button className="botao pequeno perigo" onClick={confirmarApagar}>Apagar</button>
             </div>
-          </form>
-          <div className="corvo-feed">
-            {posts === null && <div className="app-vazio">Carregando…</div>}
-            {posts && principais.length === 0 && <div className="app-vazio">Nenhum post ainda nesta história.<br />Escreva o primeiro!</div>}
-            {principais.map((p) => (
-              <div key={p.id}>
-                <Post p={p} />
-                {gerando === p.id && <div className="corvo-gerando">✦ A IA está escrevendo respostas…</div>}
-              </div>
-            ))}
           </div>
-        </>
-      ) : (
-        <div className="corvo-feed">
-          <Post p={postAberto} destaque />
-          {respostasDe(postAberto.id).map((r) => <Post key={r.id} p={r} />)}
-          {gerando === postAberto.id && <div className="corvo-gerando">✦ A IA está escrevendo respostas…</div>}
-          <div className="corvo-fio-acoes">
-            <button className="botao pequeno secundario" disabled={gerando === postAberto.id} onClick={() => pedirRespostas(postAberto.id)}>✦ Gerar mais respostas</button>
-          </div>
-          <form className="corvo-escrever resposta" onSubmit={(e) => postar(e, postAberto.id)}>
-            <textarea value={texto} onChange={(e) => setTexto(e.target.value.slice(0, LIMITE))} rows={2}
-              placeholder={`Responder como ${nomeDe(eu)}…`} aria-label="Responder" />
-            <div className="corvo-escrever-linha">
-              <span className="corvo-contador">{LIMITE - texto.length}</span>
-              <button className="botao pequeno" disabled={enviando || !texto.trim()}>Responder</button>
-            </div>
-          </form>
+        </div>
+      )}
+      {ampliada && (
+        <div className="corvo-ampliada" onClick={() => setAmpliada(null)}>
+          <img src={ampliada} alt="" />
+          <button aria-label="Fechar">✕</button>
         </div>
       )}
     </div>

@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
     const { post_id, quantidade } = await req.json()
     const n = Math.min(Math.max(Number(quantidade) || 3, 1), 5)
     const { data: post } = await sb.from('corvo_posts')
-      .select('id, texto, cronica_id, autor_nome, autor_personagem_id, resposta_a').eq('id', post_id).maybeSingle()
+      .select('id, texto, imagem_url, cronica_id, autor_nome, autor_personagem_id, resposta_a').eq('id', post_id).maybeSingle()
     if (!post) return json({ erro: 'post_nao_encontrado' }, 404)
 
     const [{ data: hist }, { data: autor }, { data: ja }] = await Promise.all([
@@ -79,14 +79,14 @@ Deno.serve(async (req) => {
       post.autor_personagem_id
         ? sb.from('personagens').select('nome, epiteto, resumo, origem').eq('id', post.autor_personagem_id).maybeSingle()
         : Promise.resolve({ data: null }),
-      sb.from('corvo_posts').select('autor_nome, autor_usuario, texto').eq('resposta_a', post.id).order('created_at'),
+      sb.from('corvo_posts').select('autor_nome, autor_usuario, texto').eq('resposta_a', post.id).limit(30).order('created_at'),
     ])
 
     const prompt = `${MUNDO}
 
 Você escreve respostas para o "Corvo", uma rede social parecida com o Twitter dentro desse universo, na história "${hist?.titulo || ''}".
 Quem postou: ${post.autor_nome || autor?.nome || 'alguém'}${autor?.epiteto ? ` (${autor.epiteto})` : ''}${autor?.resumo ? `. Personalidade: ${autor.resumo}` : ''}${autor?.origem ? `. Origem: ${autor.origem}` : ''}.
-Post: """${post.texto}"""
+Post: """${post.texto || '(sem texto)'}"""${post.imagem_url ? '\nO post tem uma foto (anexada): comente o que aparece nela de forma natural.' : ''}
 ${ja?.length ? `Respostas que já existem (não repita as pessoas nem as ideias):\n${ja.map((r: any) => `@${r.autor_usuario} (${r.autor_nome}): ${r.texto}`).join('\n')}` : ''}
 
 Crie ${n} respostas de perfis INVENTADOS de moradores de Neveris (nunca use personagens conhecidos nem pessoas reais).
@@ -95,8 +95,22 @@ Escreva em português do Brasil, no tom de rede social: frases curtas, gírias o
 Pode citar as regiões de Neveris quando fizer sentido. Mantenha tudo adequado e sem conteúdo explícito.
 Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "handle_sem_arroba_minusculo", "texto": "..."}.`
 
+    // a foto do post vai junto para a IA ver (até ~4 MB)
+    const partes: any[] = [{ text: prompt }]
+    if (post.imagem_url) {
+      try {
+        const fr = await fetch(post.imagem_url)
+        const tipo = fr.headers.get('content-type') || 'image/jpeg'
+        const buf = new Uint8Array(await fr.arrayBuffer())
+        if (fr.ok && tipo.startsWith('image/') && buf.length < 4_000_000) {
+          let bin = ''
+          for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+          partes.push({ inlineData: { mimeType: tipo, data: btoa(bin) } })
+        }
+      } catch { /* sem a foto, a IA responde só pelo texto */ }
+    }
     const g = await gerar(chave, {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      contents: [{ role: 'user', parts: partes }],
       generationConfig: { responseMimeType: 'application/json', temperature: 1.0 },
     })
     if (!g.ok) {

@@ -315,7 +315,7 @@ export default function Celular() {
     const c = configRef.current
     if (!c.historiaId) { setConversas([]); setApelidos({}); return }
     supabase.from('celular_perfis').select('personagem_id, apelido').eq('cronica_id', c.historiaId)
-      .then(({ data: ps }) => setApelidos(Object.fromEntries((ps || []).map((x) => [x.personagem_id, x.apelido]))))
+      .then(({ data: ps }) => setApelidos(Object.fromEntries((ps || []).filter((x) => x.apelido).map((x) => [x.personagem_id, x.apelido]))))
     const { data, error } = await supabase.from('conversas')
       .select('*, mensagens(texto, lado, created_at, data_exibida, imagem_url, apagada)')
       .eq('cronica_id', c.historiaId)
@@ -427,9 +427,8 @@ export default function Celular() {
     e.preventDefault()
     const novo = apelidoEdit.trim()
     setSalvandoApelido(true); setMsgPerfil('')
-    const { error } = novo
-      ? await supabase.from('celular_perfis').upsert({ cronica_id: historia.id, personagem_id: eu.id, apelido: novo, updated_at: new Date().toISOString() })
-      : await supabase.from('celular_perfis').delete().eq('cronica_id', historia.id).eq('personagem_id', eu.id)
+    // o perfil também guarda a bio e a capa do Corvo, então só o apelido é limpo
+    const { error } = await supabase.from('celular_perfis').upsert({ cronica_id: historia.id, personagem_id: eu.id, apelido: novo || null, updated_at: new Date().toISOString() })
     setSalvandoApelido(false)
     if (error) { setMsgPerfil('Não foi possível salvar: ' + error.message); return }
     setApelidos((a) => { const n = { ...a }; if (novo) n[eu.id] = novo; else delete n[eu.id]; return n })
@@ -763,7 +762,7 @@ export default function Celular() {
                   avisos={{ sussurro: naoLidasTotal }}
                   ajusteSeg={relogioHistoria} podeAjustar={mestre} salvarRelogio={salvarRelogioHistoria} />
               ) : appAberto === 'corvo' ? (
-                <AppCorvo historia={historia} eu={eu} nomeDe={nomeChat} podeApagar={mestre} />
+                <AppCorvo historia={historia} eu={eu} nomeDe={nomeChat} mestre={mestre} />
               ) : !aberta ? (
                 <div className="app">
                   <div className="app-topo">

@@ -1686,3 +1686,65 @@ button.celular-barra::before { content: ''; position: absolute; inset: -10px -20
 @keyframes corvo-pulso { 50% { opacity: .45; } }
 .corvo-fio-acoes { display: flex; justify-content: center; padding: 10px; }
 .corvo-erro { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+/* Corvo — abas, perfil, fotos */
+.corvo-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.corvo-corpo > .corvo-feed { flex: 1; }
+.corvo-erro-botoes { display: flex; gap: 6px; }
+.corvo-abas { display: flex; border-top: 1px solid rgba(246,236,221,.08); background: rgba(18,14,24,.6); }
+.corvo-abas button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 18px; background: none; border: 0; color: rgba(246,236,221,.55); font: inherit; font-size: .68rem; cursor: pointer; }
+.corvo-abas button.ativa { color: #E07A2E; }
+.corvo-foto-botao { display: inline-flex; flex-shrink: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
+span.corvo-foto-botao { cursor: default; }
+.corvo-nome { background: none; border: 0; padding: 0; color: #F6ECDD; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.corvo-nome:hover { text-decoration: underline; }
+.corvo-respondendo { display: block; font-size: .74rem; opacity: .6; margin-top: 1px; }
+.corvo-respondendo b { color: #F4A883; font-weight: 600; }
+.corvo-imagem { display: block; width: 100%; padding: 0; border: 1px solid rgba(246,236,221,.1); border-radius: 14px; overflow: hidden; background: #0c0910; cursor: zoom-in; margin: 2px 0 7px; }
+.corvo-imagem img { display: block; width: 100%; max-height: 300px; object-fit: cover; }
+.corvo-icone-botao { background: none; border: 0; color: #E07A2E; cursor: pointer; padding: 2px; display: inline-flex; }
+.corvo-foto-pendente { position: relative; margin-top: 8px; border-radius: 12px; overflow: hidden; max-height: 180px; }
+.corvo-foto-pendente img { display: block; width: 100%; max-height: 180px; object-fit: cover; }
+.corvo-foto-pendente button { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(18,14,24,.8); color: #F6ECDD; cursor: pointer; }
+.corvo-secao { margin: 12px 14px 6px; font-size: .78rem; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }
+.corvo-pessoa { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; background: none; border: 0; border-bottom: 1px solid rgba(246,236,221,.06); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.corvo-pessoa:hover { background: rgba(246,236,221,.03); }
+.corvo-pessoa-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.corvo-pessoa-info strong { font-size: .9rem; }
+.corvo-pessoa-info strong small { font-weight: 400; opacity: .6; }
+.corvo-pessoa-info > small { opacity: .55; font-size: .75rem; }
+.corvo-pessoa-bio { font-size: .8rem; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.corvo-pessoa-num { display: flex; flex-direction: column; align-items: center; font-weight: 700; font-size: .95rem; }
+.corvo-pessoa-num small { font-weight: 400; font-size: .65rem; opacity: .55; }
+.corvo-capa { height: 110px; flex-shrink: 0; background: linear-gradient(135deg, #3B2A3F, #E07A2E 140%); background-size: cover; background-position: center; }
+.corvo-capa.com-imagem { cursor: zoom-in; }
+.corvo-perfil-cabeca { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 14px; margin-top: -36px; }
+.corvo-perfil-foto { border: 3px solid #120E18; border-radius: 50%; display: inline-flex; background: #120E18; }
+.corvo-editar { margin-bottom: 4px; }
+.corvo-perfil-info { display: flex; flex-direction: column; gap: 3px; padding: 8px 14px 10px; }
+.corvo-perfil-info strong { font-size: 1.1rem; }
+.corvo-perfil-info small { opacity: .6; font-size: .8rem; }
+.corvo-perfil-info p { margin: 6px 0 2px; font-size: .88rem; line-height: 1.4; white-space: pre-wrap; }
+.corvo-perfil-info .corvo-ia { align-self: flex-start; }
+.corvo-perfil-numeros { display: flex; gap: 14px; font-size: .8rem; opacity: .85; margin-top: 4px; }
+.corvo-abas-perfil { display: flex; border-bottom: 1px solid rgba(246,236,221,.08); }
+.corvo-abas-perfil button { flex: 1; padding: 9px 0; background: none; border: 0; border-bottom: 2px solid transparent; color: rgba(246,236,221,.6); font: inherit; font-size: .82rem; cursor: pointer; }
+.corvo-abas-perfil button.ativa { color: #F6ECDD; border-bottom-color: #E07A2E; font-weight: 600; }
+.corvo-grade-midia { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.corvo-grade-midia button { padding: 0; border: 0; aspect-ratio: 1; overflow: hidden; cursor: zoom-in; background: #0c0910; }
+.corvo-grade-midia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.corvo-editar-form { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; }
+.corvo-editar-form label, .corvo-rotulo { font-size: .8rem; opacity: .75; }
+.corvo-editar-form textarea { resize: none; background: rgba(246,236,221,.05); border: 1px solid rgba(246,236,221,.1); border-radius: 12px; color: #F6ECDD; padding: 8px 10px; font: inherit; font-size: .88rem; }
+.corvo-editar-form .corvo-contador { align-self: flex-end; margin: -2px 0 0; }
+.corvo-capa-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.corvo-capa-acoes img { width: 100%; height: 70px; object-fit: cover; border-radius: 10px; }
+.corvo-editar-form .suave { font-size: .74rem; }
+.corvo-editar-botoes { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.app.corvo { position: relative; }
+.corvo-modal { position: absolute; inset: 0; z-index: 20; background: rgba(8,6,12,.65); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.corvo-modal-caixa { background: #1d1624; border: 1px solid rgba(246,236,221,.12); border-radius: 18px; padding: 16px; width: 100%; max-width: 280px; }
+.corvo-modal-caixa p { font-size: .84rem; opacity: .8; margin: 6px 0 14px; }
+.corvo-modal-caixa div { display: flex; justify-content: flex-end; gap: 8px; }
+.corvo-ampliada { position: absolute; inset: 0; z-index: 25; background: rgba(5,4,8,.94); display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
+.corvo-ampliada img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.corvo-ampliada button { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(246,236,221,.15); color: #F6ECDD; cursor: pointer; }
