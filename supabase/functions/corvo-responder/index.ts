@@ -118,8 +118,20 @@ Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "hand
     }
 
     const { data: post } = await sb.from('corvo_posts')
-      .select('id, texto, imagem_url, cronica_id, autor_nome, autor_personagem_id, resposta_a').eq('id', post_id).maybeSingle()
+      .select('id, texto, imagem_url, cronica_id, autor_nome, autor_usuario, autor_personagem_id, resposta_a').eq('id', post_id).maybeSingle()
     if (!post) return json({ erro: 'post_nao_encontrado' }, 404)
+
+    // a conversa acima deste post (comentário de comentário), do mais antigo ao mais novo
+    const acima: any[] = []
+    let paiId = post.resposta_a
+    while (paiId && acima.length < 4) {
+      const { data: pai } = await sb.from('corvo_posts').select('id, texto, autor_nome, autor_usuario, autor_cor, ia, resposta_a').eq('id', paiId).maybeSingle()
+      if (!pai) break
+      acima.unshift(pai); paiId = pai.resposta_a
+    }
+    // réplica: o morador da IA que foi respondido responde de volta
+    const replicante = corpo.replica && acima.length && acima[acima.length - 1].ia ? acima[acima.length - 1] : null
+    const qtd = replicante ? 1 : n
 
     const [{ data: hist }, { data: autor }, { data: ja }] = await Promise.all([
       sb.from('cronicas').select('titulo').eq('id', post.cronica_id).maybeSingle(),
@@ -133,11 +145,13 @@ Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "hand
 
 Você escreve respostas para o "Corvo", uma rede social parecida com o Twitter dentro desse universo, na história "${hist?.titulo || ''}".
 Quem postou: ${post.autor_nome || autor?.nome || 'alguém'}${autor?.epiteto ? ` (${autor.epiteto})` : ''}${autor?.resumo ? `. Personalidade: ${autor.resumo}` : ''}${autor?.origem ? `. Origem: ${autor.origem}` : ''}.
-Post: """${post.texto || '(sem texto)'}"""${post.imagem_url ? '\nO post tem uma foto (anexada): comente o que aparece nela de forma natural.' : ''}
+${acima.length ? `Conversa acima, do começo ao fim:\n${acima.map((a: any) => `@${a.autor_usuario} (${a.autor_nome}): ${a.texto || '(foto)'}`).join('\n')}\nE então veio esta resposta, que é o que deve ser respondido agora.\n` : ''}Post: """${post.texto || '(sem texto)'}"""${post.imagem_url ? '\nO post tem uma foto (anexada): comente o que aparece nela de forma natural.' : ''}
 ${ja?.length ? `Respostas que já existem (não repita as pessoas nem as ideias):\n${ja.map((r: any) => `@${r.autor_usuario} (${r.autor_nome}): ${r.texto}`).join('\n')}` : ''}
 
-Crie ${n} respostas de perfis INVENTADOS de moradores de Neveris (nunca use personagens conhecidos nem pessoas reais).
-Cada perfil tem uma personalidade diferente (fã, crítico, curioso, piadista, fofoqueiro, alguém de outra região...).
+${replicante
+  ? `Crie 1 resposta da conta @${replicante.autor_usuario} (${replicante.autor_nome}), que é quem foi respondido. Mantenha a mesma voz e personalidade do que essa conta escreveu antes e reaja ao que disseram para ela.`
+  : `Crie ${qtd} respostas de perfis INVENTADOS de moradores de Neveris (nunca use personagens conhecidos nem pessoas reais).
+Cada perfil tem uma personalidade diferente (fã, crítico, curioso, piadista, fofoqueiro, alguém de outra região...).`}
 Escreva em português do Brasil, no tom de rede social: frases curtas, gírias ocasionais, emojis com moderação, até 220 caracteres.
 Pode citar as regiões de Neveris quando fizer sentido. Mantenha tudo adequado e sem conteúdo explícito.
 Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "handle_sem_arroba_minusculo", "texto": "..."}.`
@@ -172,12 +186,12 @@ Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "hand
     try { lista = JSON.parse(texto) } catch { lista = [] }
     if (!Array.isArray(lista)) lista = lista ? [lista] : []
 
-    const linhas = lista.slice(0, n).filter((x) => x?.texto).map((x) => ({
+    const linhas = lista.slice(0, qtd).filter((x) => x?.texto).map((x) => ({
       cronica_id: post.cronica_id,
       resposta_a: post.id,
-      autor_nome: String(x.nome || 'Morador de Neveris').slice(0, 60),
-      autor_usuario: limparUsuario(x.usuario),
-      autor_cor: cor(),
+      autor_nome: replicante ? replicante.autor_nome : String(x.nome || 'Morador de Neveris').slice(0, 60),
+      autor_usuario: replicante ? replicante.autor_usuario : limparUsuario(x.usuario),
+      autor_cor: replicante?.autor_cor || cor(),
       texto: String(x.texto).slice(0, 500),
       ia: true,
     }))

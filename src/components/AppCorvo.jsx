@@ -32,8 +32,10 @@ function Foto({ img, nome, cor, tamanho = 38, onClick }) {
 }
 
 // campo de escrever (post novo ou resposta), com foto por botão, colar (Ctrl+V) ou arrastar
-function Escrever({ placeholder, rotulo, botao, comOpcaoIa, comIa, setComIa, enviar, enviando }) {
+function Escrever({ placeholder, rotulo, botao, comOpcaoIa, rotuloIa = 'Respostas da IA', comIa, setComIa, enviar, enviando, alvo, limparAlvo }) {
   const [texto, setTexto] = useState('')
+  const textoRef = useRef(null)
+  useEffect(() => { if (alvo) textoRef.current?.focus() }, [alvo])
   const [foto, setFoto] = useState(null) // { arquivo, url }
   const inputRef = useRef(null)
   const escolher = (arquivo) => {
@@ -49,7 +51,13 @@ function Escrever({ placeholder, rotulo, botao, comOpcaoIa, comIa, setComIa, env
   return (
     <form className="corvo-escrever" onSubmit={mandar}
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); escolher(e.dataTransfer.files?.[0]) }}>
-      <textarea value={texto} onChange={(e) => setTexto(e.target.value.slice(0, LIMITE))} rows={2}
+      {alvo && (
+        <div className="corvo-alvo">
+          <span>Respondendo a <b>@{alvo.usuario}</b></span>
+          <button type="button" onClick={limparAlvo} aria-label="Responder ao post, não ao comentário">✕</button>
+        </div>
+      )}
+      <textarea ref={textoRef} value={texto} onChange={(e) => setTexto(e.target.value.slice(0, LIMITE))} rows={2}
         placeholder={placeholder} aria-label={rotulo}
         onPaste={(e) => { const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/')); if (f) { e.preventDefault(); escolher(f) } }} />
       {foto && (
@@ -63,7 +71,7 @@ function Escrever({ placeholder, rotulo, botao, comOpcaoIa, comIa, setComIa, env
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>
         </button>
         <input ref={inputRef} type="file" accept="image/*" hidden onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = '' }} />
-        {comOpcaoIa && <label className="corvo-ia-opcao"><input type="checkbox" checked={comIa} onChange={(e) => setComIa(e.target.checked)} /> Respostas da IA</label>}
+        {comOpcaoIa && <label className="corvo-ia-opcao"><input type="checkbox" checked={comIa} onChange={(e) => setComIa(e.target.checked)} /> {rotuloIa}</label>}
         <span className="corvo-contador">{LIMITE - texto.length}</span>
         <button className="botao pequeno" disabled={enviando || (!texto.trim() && !foto)}>{enviando ? '…' : botao}</button>
       </div>
@@ -180,6 +188,8 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   const [apagar, setApagar] = useState(null) // post a confirmar
   const [ampliada, setAmpliada] = useState(null) // url da foto em tela cheia
   const [editando, setEditando] = useState(false)
+  const [alvo, setAlvo] = useState(null) // comentário que está sendo respondido
+  const [replicaIa, setReplicaIa] = useState(true)
 
   const personagens = useMemo(() => historia?.personagens || [], [historia])
   const porId = useMemo(() => Object.fromEntries(personagens.map((p) => [p.id, p])), [personagens])
@@ -225,6 +235,9 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   const principais = lista.filter((p) => !p.resposta_a)
   const respostasDe = (id) => lista.filter((p) => p.resposta_a === id).sort((a, b) => a.created_at.localeCompare(b.created_at))
   const postPorId = (id) => lista.find((p) => p.id === id)
+  // o post principal de uma resposta (sobe pelos comentários de comentários)
+  const raizDe = (p) => { let x = p; let i = 0; while (x?.resposta_a && i++ < 50) { const pai = postPorId(x.resposta_a); if (!pai) break; x = pai } return x }
+  const descendem = (id) => lista.filter((x) => x.id !== id && x.resposta_a && (() => { let y = x; let i = 0; while (y?.resposta_a && i++ < 50) { if (y.resposta_a === id) return true; y = postPorId(y.resposta_a) } return false })())
 
   function autor(p) {
     const pessoa = p.autor_personagem_id ? porId[p.autor_personagem_id] : null
@@ -248,12 +261,12 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
 
   const topo = pilha[pilha.length - 1]
   const abrirPerfil = (chave) => { setEditando(false); setSecao(String(chave).startsWith('ia:') ? 'respostas' : 'posts'); setPilha((p) => [...p, { tipo: 'perfil', chave }]) }
-  const abrirPost = (id) => setPilha((p) => [...p, { tipo: 'post', id }])
-  const irPara = (a) => { setAba(a); setPilha([]); setEditando(false); setSecao('posts') }
+  const abrirPost = (id) => { setAlvo(null); setPilha((p) => [...p, { tipo: 'post', id }]) }
+  const irPara = (a) => { setAba(a); setPilha([]); setAlvo(null); setEditando(false); setSecao('posts') }
 
-  async function pedirRespostas(postId, quantidade = 3) {
+  async function pedirRespostas(postId, quantidade = 3, replica = false) {
     setGerando(postId); setErro(''); setFalhou(null)
-    const { data, error } = await supabase.functions.invoke('corvo-responder', { body: { post_id: postId, quantidade } })
+    const { data, error } = await supabase.functions.invoke('corvo-responder', { body: { post_id: postId, quantidade, replica } })
     setGerando(null)
     if (error) {
       let info = null
@@ -268,7 +281,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
     if (data?.respostas) carregar()
   }
 
-  async function postar(texto, arquivo, respostaA = null) {
+  async function postar(texto, arquivo, respostaA = null, replica = false) {
     if (!eu) return false
     setEnviando(true); setErro('')
     let imagem_url = null
@@ -285,6 +298,8 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
     if (error) { setErro('Não foi possível postar: ' + error.message); return false }
     setPosts((ps) => [data, ...(ps || []).filter((x) => x.id !== data.id)])
     if (!respostaA && comIa) pedirRespostas(data.id)
+    if (replica) pedirRespostas(data.id, 1, true)
+    setAlvo(null)
     return true
   }
 
@@ -293,18 +308,20 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
     setApagar(null)
     const { error } = await supabase.from('corvo_posts').delete().eq('id', p.id)
     if (error) { setErro('Não foi possível apagar: ' + error.message); return }
-    setPosts((ps) => (ps || []).filter((x) => x.id !== p.id && x.resposta_a !== p.id))
+    const sair = new Set([p.id, ...descendem(p.id).map((x) => x.id)])
+    setPosts((ps) => (ps || []).filter((x) => !sair.has(x.id)))
     setPilha((pl) => pl.filter((t) => !(t.tipo === 'post' && t.id === p.id)))
   }
 
   // ---------- peças (chamadas como funções, para os campos de texto não perderem o que foi digitado) ----------
-  function post(p, { destaque = false, contexto = false } = {}) {
+  function post(p, { destaque = false, contexto = false, responder = false, aninhada = false } = {}) {
     const a = autor(p)
-    const n = respostasDe(p.id).length
+    const n = descendem(p.id).length
     const pai = contexto && p.resposta_a ? postPorId(p.resposta_a) : null
     const verPerfil = (e) => { e.stopPropagation(); abrirPerfil(chaveDe(p)) }
     return (
-      <article key={p.id} className={`corvo-post ${destaque ? 'destaque' : ''}`} onClick={() => { if (!destaque) abrirPost(p.resposta_a || p.id) }}>
+      <article key={p.id} className={`corvo-post ${destaque ? 'destaque' : ''} ${aninhada ? 'aninhada' : ''}`}
+        onClick={() => { if (!destaque && !responder) abrirPost(raizDe(p).id) }}>
         <Foto img={a.img} nome={a.nome} cor={a.cor} onClick={verPerfil} />
         <div className="corvo-post-corpo">
           <div className="corvo-post-topo">
@@ -312,7 +329,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
             <span>@{a.usuario}</span>
             <span>· {tempo(p.created_at)}</span>
           </div>
-          {pai && <small className="corvo-respondendo">respondendo a <b>@{autor(pai).usuario}</b></small>}
+          {pai && (contexto === true || pai.resposta_a) && <small className="corvo-respondendo">respondendo a <b>@{autor(pai).usuario}</b></small>}
           {p.texto && <p>{p.texto}</p>}
           {p.imagem_url && (
             <button type="button" className="corvo-imagem" onClick={(e) => { e.stopPropagation(); setAmpliada(p.imagem_url) }} aria-label="Ver a foto">
@@ -321,6 +338,12 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
           )}
           <div className="corvo-post-acoes">
             {!p.resposta_a && <span title="Respostas">💬 {n}</span>}
+            {responder && (
+              <button type="button" className="corvo-responder" onClick={(e) => { e.stopPropagation(); setAlvo({ id: p.id, usuario: a.usuario, ia: p.ia }) }}>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M9 7L4 12l5 5" /><path d="M4 12h10a6 6 0 0 1 6 6v1" /></svg>
+                Responder{n > 0 ? ` · ${n}` : ''}
+              </button>
+            )}
             {(() => {
               const nc = curtidasDe(p.id).length
               const ativo = curti(p.id)
@@ -363,16 +386,25 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   function telaPost(id) {
     const p = postPorId(id)
     if (!p) return <div className="app-vazio">{posts === null ? 'Carregando…' : 'Este post foi apagado.'}</div>
+    const ordem = (x, y) => x.created_at.localeCompare(y.created_at)
+    const gerandoAqui = gerando && (gerando === p.id || raizDe(postPorId(gerando))?.id === p.id)
     return (
       <div className="corvo-feed">
         {post(p, { destaque: true })}
-        {respostasDe(p.id).map((r) => post(r))}
-        {escrevendoIa(p.id)}
+        {respostasDe(p.id).map((c) => (
+          <Fragment key={c.id}>
+            {post(c, { responder: true })}
+            {descendem(c.id).sort(ordem).map((r) => post(r, { responder: true, aninhada: true, contexto: 'aninhada' }))}
+          </Fragment>
+        ))}
+        {gerandoAqui && <div className="corvo-gerando">✦ A IA está escrevendo…</div>}
         <div className="corvo-fio-acoes">
           <button className="botao pequeno secundario" disabled={gerando === p.id} onClick={() => pedirRespostas(p.id)}>✦ Gerar mais respostas</button>
         </div>
-        <Escrever key={'resp-' + p.id} placeholder={`Responder como ${nomeDe(eu)}…`} rotulo="Responder" botao="Responder"
-          enviando={enviando} enviar={(t, f) => postar(t, f, p.id)} />
+        <Escrever key={'resp-' + p.id} placeholder={alvo ? `Responder @${alvo.usuario} como ${nomeDe(eu)}…` : `Responder como ${nomeDe(eu)}…`}
+          rotulo="Responder" botao="Responder" enviando={enviando} alvo={alvo} limparAlvo={() => setAlvo(null)}
+          comOpcaoIa={Boolean(alvo?.ia)} rotuloIa={`@${alvo?.usuario} responde de volta`} comIa={replicaIa} setComIa={setReplicaIa}
+          enviar={(t, f) => postar(t, f, alvo?.id || p.id, Boolean(alvo?.ia && replicaIa))} />
       </div>
     )
   }
@@ -469,7 +501,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
     <div className="app corvo">
       <div className="corvo-topo">
         {topo
-          ? <button className="chat-voltar" onClick={() => { setEditando(false); setSecao('posts'); setPilha((p) => p.slice(0, -1)) }} aria-label="Voltar">‹</button>
+          ? <button className="chat-voltar" onClick={() => { setEditando(false); setAlvo(null); setSecao('posts'); setPilha((p) => p.slice(0, -1)) }} aria-label="Voltar">‹</button>
           : <span className="corvo-logo" aria-hidden="true">{ICONE_CORVO}</span>}
         <strong>{titulo}</strong>
         <small>{nomeDe(eu)}</small>
@@ -515,7 +547,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
         <div className="corvo-modal" onClick={() => setApagar(null)}>
           <div className="corvo-modal-caixa" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Apagar post">
             <strong>Apagar {apagar.resposta_a ? 'esta resposta' : 'este post'}?</strong>
-            <p>{apagar.resposta_a ? 'Ela some para todos.' : 'O post e as respostas dele somem para todos.'} Não dá para desfazer.</p>
+            <p>{apagar.resposta_a ? (descendem(apagar.id).length ? 'Ela e as respostas dela somem para todos.' : 'Ela some para todos.') : 'O post e as respostas dele somem para todos.'} Não dá para desfazer.</p>
             <div>
               <button className="botao pequeno secundario" onClick={() => setApagar(null)}>Cancelar</button>
               <button className="botao pequeno perigo" onClick={confirmarApagar}>Apagar</button>
