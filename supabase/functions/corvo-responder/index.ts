@@ -130,9 +130,19 @@ Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "hand
       acima.unshift(pai); paiId = pai.resposta_a
     }
     // réplica: o morador da IA que foi respondido responde de volta
-    const replicante = corpo.replica && acima.length && acima[acima.length - 1].ia ? acima[acima.length - 1] : null
+    let replicante = corpo.replica && acima.length && acima[acima.length - 1].ia ? acima[acima.length - 1] : null
+    let mencionado = false
+    // menção: um morador da IA marcado com @ responde
+    if (!replicante && corpo.voz) {
+      const { data: dele } = await sb.from('corvo_posts').select('autor_nome, autor_usuario, autor_cor, texto, ia')
+        .eq('cronica_id', post.cronica_id).eq('autor_usuario', String(corpo.voz)).eq('ia', true).order('created_at', { ascending: false }).limit(3)
+      if (dele?.length) { replicante = { ...dele[0], exemplos: dele.map((d: any) => d.texto) }; mencionado = true }
+    }
     const qtd = replicante ? 1 : n
 
+    const { data: elenco } = await sb.from('cronica_personagens').select('personagens(nome, tipo)').eq('cronica_id', post.cronica_id)
+    const arrobas = (elenco || []).map((l: any) => l.personagens).filter((x: any) => x && ['escolhido', 'personagem'].includes(x.tipo))
+      .map((x: any) => `@${x.nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')} (${x.nome})`)
     const [{ data: hist }, { data: autor }, { data: ja }] = await Promise.all([
       sb.from('cronicas').select('titulo').eq('id', post.cronica_id).maybeSingle(),
       post.autor_personagem_id
@@ -149,11 +159,12 @@ ${acima.length ? `Conversa acima, do começo ao fim:\n${acima.map((a: any) => `@
 ${ja?.length ? `Respostas que já existem (não repita as pessoas nem as ideias):\n${ja.map((r: any) => `@${r.autor_usuario} (${r.autor_nome}): ${r.texto}`).join('\n')}` : ''}
 
 ${replicante
-  ? `Crie 1 resposta da conta @${replicante.autor_usuario} (${replicante.autor_nome}), que é quem foi respondido. Mantenha a mesma voz e personalidade do que essa conta escreveu antes e reaja ao que disseram para ela.`
+  ? `Crie 1 resposta da conta @${replicante.autor_usuario} (${replicante.autor_nome}), ${mencionado ? 'que foi marcada (mencionada) neste post' : 'que é quem foi respondido'}. Mantenha a mesma voz e personalidade${replicante.exemplos ? ` (ela já escreveu: ${replicante.exemplos.map((t: string) => `"${t}"`).join(' / ')})` : ' do que essa conta escreveu antes'} e reaja ao que disseram.`
   : `Crie ${qtd} respostas de perfis INVENTADOS de moradores de Neveris (nunca use personagens conhecidos nem pessoas reais).
 Cada perfil tem uma personalidade diferente (fã, crítico, curioso, piadista, fofoqueiro, alguém de outra região...).`}
 Escreva em português do Brasil, no tom de rede social: frases curtas, gírias ocasionais, emojis com moderação, até 220 caracteres.
 Pode citar as regiões de Neveris quando fizer sentido. Mantenha tudo adequado e sem conteúdo explícito.
+${arrobas.length ? `Contas dos personagens da história, que podem ser marcadas com @ de vez em quando (sem exagero): ${arrobas.join(', ')}.` : ''}
 Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "handle_sem_arroba_minusculo", "texto": "..."}.`
 
     // a foto do post vai junto para a IA ver (até ~4 MB)

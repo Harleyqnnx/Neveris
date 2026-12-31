@@ -1773,3 +1773,23 @@ span.corvo-foto-botao { cursor: default; }
 .corvo-responder:hover { color: #F4A883; }
 .corvo-alvo { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .78rem; margin-bottom: 6px; padding: 5px 10px; border-radius: 10px; background: rgba(224,122,46,.12); color: #F4A883; }
 .corvo-alvo button { background: none; border: 0; color: inherit; cursor: pointer; font-size: .85rem; }
+.corvo-marca { background: none; border: 0; padding: 0; color: #F4A883; font: inherit; cursor: pointer; }
+.corvo-marca:hover { text-decoration: underline; }
+.corvo-escrever { position: relative; }
+.corvo-sugestoes { position: absolute; left: 12px; right: 12px; bottom: calc(100% - 6px); z-index: 15; background: #1d1624; border: 1px solid rgba(246,236,221,.14); border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.corvo-escrever:first-child .corvo-sugestoes, .corvo-corpo > .corvo-escrever .corvo-sugestoes { bottom: auto; top: calc(100% - 50px); }
+.corvo-sugestoes button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; background: none; border: 0; color: #F6ECDD; font: inherit; text-align: left; cursor: pointer; }
+.corvo-sugestoes button.ativa, .corvo-sugestoes button:hover { background: rgba(224,122,46,.15); }
+.corvo-sugestoes span { display: flex; flex-direction: column; min-width: 0; font-size: .82rem; }
+.corvo-sugestoes small { opacity: .6; font-size: .72rem; }
+.corvo-sino { margin-left: 4px; position: relative; background: none; border: 0; color: #F6ECDD; cursor: pointer; padding: 2px; display: inline-flex; }
+.corvo-sino-num { position: absolute; top: -4px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #E07A2E; color: #120E18; font-size: .62rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.corvo-notificacao { display: flex; gap: 10px; width: 100%; padding: 11px 12px; background: none; border: 0; border-bottom: 1px solid rgba(246,236,221,.06); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .6s; }
+.corvo-notificacao.nova { background: rgba(224,122,46,.1); }
+.corvo-notificacao:hover { background: rgba(246,236,221,.04); }
+.corvo-notif-icone { width: 26px; flex-shrink: 0; text-align: center; font-weight: 700; color: #F4A883; font-size: 1rem; }
+.corvo-notif-icone.curtida { color: #E07A2E; }
+.corvo-notif-corpo { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: .84rem; }
+.corvo-notif-corpo small { opacity: .55; }
+.corvo-notif-texto { opacity: .7; font-size: .8rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.corvo-notif-linha { display: flex; align-items: center; gap: 8px; }

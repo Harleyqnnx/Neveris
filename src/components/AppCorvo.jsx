@@ -32,9 +32,30 @@ function Foto({ img, nome, cor, tamanho = 38, onClick }) {
 }
 
 // campo de escrever (post novo ou resposta), com foto por botão, colar (Ctrl+V) ou arrastar
-function Escrever({ placeholder, rotulo, botao, comOpcaoIa, rotuloIa = 'Respostas da IA', comIa, setComIa, enviar, enviando, alvo, limparAlvo }) {
+function Escrever({ placeholder, rotulo, botao, comOpcaoIa, rotuloIa = 'Respostas da IA', comIa, setComIa, enviar, enviando, alvo, limparAlvo, contas = [] }) {
   const [texto, setTexto] = useState('')
   const textoRef = useRef(null)
+  const [busca, setBusca] = useState(null) // { termo, inicio } da @ sendo digitada
+  const [sel, setSel] = useState(0)
+  const semAcento = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  // quem começa com o que foi digitado vem primeiro
+  const pontos = (c) => (c.usuario.startsWith(busca.termo) ? 0 : semAcento(c.nome).split(/\s+/).some((w) => w.startsWith(busca.termo)) ? 1 : 2)
+  const sugestoes = busca ? contas.filter((c) => c.usuario.includes(busca.termo) || semAcento(c.nome).includes(busca.termo))
+    .sort((a, b) => pontos(a) - pontos(b) || a.nome.localeCompare(b.nome)).slice(0, 5) : []
+  function olharArroba(el) {
+    const ate = el.value.slice(0, el.selectionStart)
+    const m = ate.match(/(^|\s)@([a-z0-9_.]*)$/i)
+    setBusca(m ? { termo: m[2].toLowerCase(), inicio: ate.length - m[2].length - 1 } : null)
+    setSel(0)
+  }
+  function marcar(c) {
+    const el = textoRef.current
+    const fim = el.selectionStart
+    const novo = (texto.slice(0, busca.inicio) + '@' + c.usuario + ' ' + texto.slice(fim)).slice(0, LIMITE)
+    setTexto(novo); setBusca(null)
+    const pos = Math.min(busca.inicio + c.usuario.length + 2, novo.length)
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(pos, pos) })
+  }
   useEffect(() => { if (alvo) textoRef.current?.focus() }, [alvo])
   const [foto, setFoto] = useState(null) // { arquivo, url }
   const inputRef = useRef(null)
@@ -49,7 +70,7 @@ function Escrever({ placeholder, rotulo, botao, comOpcaoIa, rotuloIa = 'Resposta
     if (ok) { setTexto(''); if (foto) URL.revokeObjectURL(foto.url); setFoto(null) }
   }
   return (
-    <form className="corvo-escrever" onSubmit={mandar}
+    <form className="corvo-escrever" onSubmit={(e) => { setBusca(null); mandar(e) }}
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); escolher(e.dataTransfer.files?.[0]) }}>
       {alvo && (
         <div className="corvo-alvo">
@@ -57,7 +78,27 @@ function Escrever({ placeholder, rotulo, botao, comOpcaoIa, rotuloIa = 'Resposta
           <button type="button" onClick={limparAlvo} aria-label="Responder ao post, não ao comentário">✕</button>
         </div>
       )}
-      <textarea ref={textoRef} value={texto} onChange={(e) => setTexto(e.target.value.slice(0, LIMITE))} rows={2}
+      {sugestoes.length > 0 && (
+        <div className="corvo-sugestoes" role="listbox" aria-label="Marcar conta">
+          {sugestoes.map((c, i) => (
+            <button type="button" key={c.usuario} role="option" aria-selected={i === sel} className={i === sel ? 'ativa' : ''}
+              onMouseDown={(e) => { e.preventDefault(); marcar(c) }}>
+              <Foto img={c.img} nome={c.nome} cor={c.cor} tamanho={26} />
+              <span><b>{c.nome}</b><small>@{c.usuario}{c.ia ? ' · morador' : ''}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
+      <textarea ref={textoRef} value={texto} rows={2}
+        onChange={(e) => { setTexto(e.target.value.slice(0, LIMITE)); olharArroba(e.target) }}
+        onClick={(e) => olharArroba(e.target)} onBlur={() => setTimeout(() => setBusca(null), 150)}
+        onKeyDown={(e) => {
+          if (!sugestoes.length) return
+          if (e.key === 'ArrowDown') { e.preventDefault(); setSel((x) => (x + 1) % sugestoes.length) }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((x) => (x - 1 + sugestoes.length) % sugestoes.length) }
+          else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); marcar(sugestoes[sel]) }
+          else if (e.key === 'Escape') { e.stopPropagation(); setBusca(null) }
+        }}
         placeholder={placeholder} aria-label={rotulo}
         onPaste={(e) => { const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/')); if (f) { e.preventDefault(); escolher(f) } }} />
       {foto && (
@@ -246,6 +287,49 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   // cada um apaga o que escreveu (jogador ou mestre); o mestre também apaga o resto, como as respostas da IA
   const podeApagar = (p) => p.autor_personagem_id === eu?.id || mestre
 
+  // contas que podem ser marcadas: personagens da história e moradores da IA que já apareceram
+  const meuUsuario = eu ? handleDe(nomeDe(eu)) : ''
+  const contas = useMemo(() => {
+    const m = new Map()
+    personagens.forEach((pe) => { const u = handleDe(nomeDe(pe)); m.set(u, { usuario: u, nome: nomeDe(pe), img: pe.imagem_url, chave: pe.id }) })
+    ;(posts || []).forEach((p) => { if (p.ia && p.autor_usuario && !m.has(p.autor_usuario)) m.set(p.autor_usuario, { usuario: p.autor_usuario, nome: p.autor_nome, cor: p.autor_cor, chave: `ia:${p.autor_usuario}`, ia: true }) })
+    return [...m.values()]
+  }, [personagens, posts, nomeDe])
+  const contaPor = (u) => contas.find((c) => c.usuario === u.toLowerCase())
+  const mencoes = (t) => [...new Set([...(t || '').matchAll(/@([a-z0-9_.]+)/gi)].map((x) => x[1].toLowerCase().replace(/\.+$/, '')))]
+  function textoComMarcas(t) {
+    const partes = t.split(/(@[a-z0-9_.]*[a-z0-9_])/gi)
+    return partes.map((x, i) => {
+      const c = x.startsWith('@') && contaPor(x.slice(1))
+      return c ? <button type="button" key={i} className="corvo-marca" onClick={(e) => { e.stopPropagation(); abrirPerfil(c.chave) }}>{x}</button> : x
+    })
+  }
+
+  // notificações do personagem em uso: menções, respostas e curtidas de outros
+  const chaveVisto = historia && eu ? `corvo-visto-${historia.id}-${eu.id}` : null
+  const [visto, setVisto] = useState(() => (chaveVisto ? localStorage.getItem(chaveVisto) || '' : ''))
+  useEffect(() => { setVisto(chaveVisto ? localStorage.getItem(chaveVisto) || '' : '') }, [chaveVisto])
+  const notificacoes = useMemo(() => {
+    if (!eu) return []
+    const lst = posts || []
+    const meus = new Set(lst.filter((p) => p.autor_personagem_id === eu.id).map((p) => p.id))
+    const itens = []
+    lst.forEach((p) => {
+      if (p.autor_personagem_id === eu.id) return
+      if (p.resposta_a && meus.has(p.resposta_a)) itens.push({ tipo: 'resposta', post: p, em: p.created_at })
+      else if (mencoes(p.texto).includes(meuUsuario)) itens.push({ tipo: 'mencao', post: p, em: p.created_at })
+    })
+    curtidas.forEach((c) => { if (meus.has(c.post_id) && c.personagem_id !== eu.id) itens.push({ tipo: 'curtida', post: lst.find((p) => p.id === c.post_id), quem: c.personagem_id, em: c.created_at }) })
+    return itens.filter((x) => x.post).sort((a, b) => b.em.localeCompare(a.em))
+  }, [posts, curtidas, eu, meuUsuario])
+  const novas = notificacoes.filter((n) => n.em > visto).length
+  function abrirNotificacoes() {
+    const agora = new Date().toISOString()
+    try { localStorage.setItem(chaveVisto, agora) } catch { /* sem armazenamento */ }
+    setTimeout(() => setVisto(agora), 1500) // deixa as novas destacadas por um instante
+    setEditando(false); setAlvo(null); setPilha((p) => [...p, { tipo: 'notificacoes' }])
+  }
+
   const curtidasDe = (id) => curtidas.filter((c) => c.post_id === id)
   const curti = (id) => curtidas.some((c) => c.post_id === id && c.personagem_id === eu?.id)
   async function curtir(p) {
@@ -264,9 +348,9 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   const abrirPost = (id) => { setAlvo(null); setPilha((p) => [...p, { tipo: 'post', id }]) }
   const irPara = (a) => { setAba(a); setPilha([]); setAlvo(null); setEditando(false); setSecao('posts') }
 
-  async function pedirRespostas(postId, quantidade = 3, replica = false) {
+  async function pedirRespostas(postId, quantidade = 3, replica = false, voz = null) {
     setGerando(postId); setErro(''); setFalhou(null)
-    const { data, error } = await supabase.functions.invoke('corvo-responder', { body: { post_id: postId, quantidade, replica } })
+    const { data, error } = await supabase.functions.invoke('corvo-responder', { body: { post_id: postId, quantidade, replica, voz } })
     setGerando(null)
     if (error) {
       let info = null
@@ -299,6 +383,10 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
     setPosts((ps) => [data, ...(ps || []).filter((x) => x.id !== data.id)])
     if (!respostaA && comIa) pedirRespostas(data.id)
     if (replica) pedirRespostas(data.id, 1, true)
+    // moradores da IA marcados com @ respondem (até 2, sem repetir quem já vai replicar)
+    const jaVai = replica && alvo ? alvo.usuario : null
+    mencoes(texto).map(contaPor).filter((c) => c?.ia && c.usuario !== jaVai).slice(0, 2)
+      .forEach((c, i) => setTimeout(() => pedirRespostas(data.id, 1, false, c.usuario), i * 400))
     setAlvo(null)
     return true
   }
@@ -330,7 +418,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
             <span>· {tempo(p.created_at)}</span>
           </div>
           {pai && (contexto === true || pai.resposta_a) && <small className="corvo-respondendo">respondendo a <b>@{autor(pai).usuario}</b></small>}
-          {p.texto && <p>{p.texto}</p>}
+          {p.texto && <p>{textoComMarcas(p.texto)}</p>}
           {p.imagem_url && (
             <button type="button" className="corvo-imagem" onClick={(e) => { e.stopPropagation(); setAmpliada(p.imagem_url) }} aria-label="Ver a foto">
               <img src={p.imagem_url} alt="" loading="lazy" />
@@ -372,7 +460,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   function telaInicio() {
     return (
       <>
-        <Escrever key="novo" placeholder="O que está acontecendo em Neveris?" rotulo="Novo post" botao="Postar"
+        <Escrever key="novo" contas={contas} placeholder="O que está acontecendo em Neveris?" rotulo="Novo post" botao="Postar"
           comOpcaoIa comIa={comIa} setComIa={setComIa} enviando={enviando} enviar={(t, f) => postar(t, f)} />
         <div className="corvo-feed">
           {posts === null && <div className="app-vazio">Carregando…</div>}
@@ -401,10 +489,37 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
         <div className="corvo-fio-acoes">
           <button className="botao pequeno secundario" disabled={gerando === p.id} onClick={() => pedirRespostas(p.id)}>✦ Gerar mais respostas</button>
         </div>
-        <Escrever key={'resp-' + p.id} placeholder={alvo ? `Responder @${alvo.usuario} como ${nomeDe(eu)}…` : `Responder como ${nomeDe(eu)}…`}
+        <Escrever key={'resp-' + p.id} contas={contas} placeholder={alvo ? `Responder @${alvo.usuario} como ${nomeDe(eu)}…` : `Responder como ${nomeDe(eu)}…`}
           rotulo="Responder" botao="Responder" enviando={enviando} alvo={alvo} limparAlvo={() => setAlvo(null)}
           comOpcaoIa={Boolean(alvo?.ia)} rotuloIa={`@${alvo?.usuario} responde de volta`} comIa={replicaIa} setComIa={setReplicaIa}
           enviar={(t, f) => postar(t, f, alvo?.id || p.id, Boolean(alvo?.ia && replicaIa))} />
+      </div>
+    )
+  }
+
+  function telaNotificacoes() {
+    if (!notificacoes.length) return <div className="corvo-feed"><div className="app-vazio">Nada por aqui ainda.<br />Quando marcarem, responderem ou curtirem {nomeDe(eu)}, aparece aqui.</div></div>
+    return (
+      <div className="corvo-feed">
+        {notificacoes.map((n, i) => {
+          const a = autor(n.post)
+          const quemCurtiu = n.tipo === 'curtida' ? porId[n.quem] : null
+          const nome = quemCurtiu ? nomeDe(quemCurtiu) : a.nome
+          const acao = n.tipo === 'curtida' ? 'curtiu seu post' : n.tipo === 'resposta' ? 'respondeu você' : 'marcou você'
+          const icone = n.tipo === 'curtida' ? '♥' : n.tipo === 'resposta' ? '↩' : '@'
+          return (
+            <button key={i} className={`corvo-notificacao ${n.em > visto ? 'nova' : ''}`} onClick={() => abrirPost(raizDe(n.post).id)}>
+              <span className={`corvo-notif-icone ${n.tipo}`}>{icone}</span>
+              <span className="corvo-notif-corpo">
+                <span className="corvo-notif-linha">
+                  <Foto img={quemCurtiu ? quemCurtiu.imagem_url : a.img} nome={nome} cor={a.cor} tamanho={30} />
+                  <span><b>{nome}</b> {acao} <small>· {tempo(n.em)}</small></span>
+                </span>
+                {n.post.texto && <span className="corvo-notif-texto">{n.post.texto}</span>}
+              </span>
+            </button>
+          )
+        })}
       </div>
     )
   }
@@ -494,7 +609,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   if (!historia || !eu) return null
 
   const nomeDoPerfil = (chave) => { const pe = porId[chave]; if (pe) return nomeDe(pe); return lista.find((p) => chaveDe(p) === chave)?.autor_nome || 'Perfil' }
-  const titulo = topo?.tipo === 'post' ? 'Post' : topo?.tipo === 'perfil' ? nomeDoPerfil(topo.chave)
+  const titulo = topo?.tipo === 'notificacoes' ? 'Notificações' : topo?.tipo === 'post' ? 'Post' : topo?.tipo === 'perfil' ? nomeDoPerfil(topo.chave)
     : aba === 'pessoas' ? 'Pessoas' : aba === 'ia' ? 'Pedir à IA' : aba === 'perfil' ? 'Seu perfil' : 'Corvo'
 
   return (
@@ -505,6 +620,12 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
           : <span className="corvo-logo" aria-hidden="true">{ICONE_CORVO}</span>}
         <strong>{titulo}</strong>
         <small>{nomeDe(eu)}</small>
+        {topo?.tipo !== 'notificacoes' && (
+          <button className="corvo-sino" onClick={abrirNotificacoes} aria-label={novas ? `Notificações, ${novas} novas` : 'Notificações'} title="Notificações">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
+            {novas > 0 && <span className="corvo-sino-num">{novas > 9 ? '9+' : novas}</span>}
+          </button>
+        )}
       </div>
 
       {erro && (
@@ -518,7 +639,8 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
       )}
 
       <div className="corvo-corpo">
-        {topo?.tipo === 'post' ? telaPost(topo.id)
+        {topo?.tipo === 'notificacoes' ? telaNotificacoes()
+          : topo?.tipo === 'post' ? telaPost(topo.id)
           : topo?.tipo === 'perfil' ? telaPerfil(topo.chave)
             : aba === 'pessoas' ? telaPessoas()
               : aba === 'ia' && mestre ? (
