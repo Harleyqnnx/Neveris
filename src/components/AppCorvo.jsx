@@ -168,6 +168,7 @@ function EditarPerfil({ historia, pessoa, info, onSalvo, onCancelar }) {
 export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   const [posts, setPosts] = useState(null)
   const [perfis, setPerfis] = useState({}) // personagem_id -> { corvo_bio, corvo_capa_url }
+  const [curtidas, setCurtidas] = useState([]) // { post_id, personagem_id, created_at }
   const [aba, setAba] = useState('inicio')
   const [pilha, setPilha] = useState([]) // telas por cima da aba: {tipo:'post', id} | {tipo:'perfil', chave}
   const [secao, setSecao] = useState('posts') // seção do perfil aberto
@@ -185,10 +186,12 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
 
   const carregar = useCallback(async () => {
     if (!historia) return
-    const [{ data }, { data: ps }] = await Promise.all([
+    const [{ data }, { data: ps }, { data: cs }] = await Promise.all([
       supabase.from('corvo_posts').select('*').eq('cronica_id', historia.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('celular_perfis').select('personagem_id, corvo_bio, corvo_capa_url').eq('cronica_id', historia.id),
+      supabase.from('corvo_curtidas').select('post_id, personagem_id, created_at').eq('cronica_id', historia.id),
     ])
+    setCurtidas(cs || [])
     setPosts(data || [])
     setPerfis(Object.fromEntries((ps || []).map((x) => [x.personagem_id, x])))
   }, [historia])
@@ -198,6 +201,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
     if (!historia) return
     const ch = supabase.channel('corvo-' + historia.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'corvo_posts', filter: `cronica_id=eq.${historia.id}` }, () => carregar())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'corvo_curtidas' }, () => carregar())
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [historia, carregar])
@@ -228,6 +232,19 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   }
   // cada um apaga o que escreveu (jogador ou mestre); o mestre também apaga o resto, como as respostas da IA
   const podeApagar = (p) => p.autor_personagem_id === eu?.id || mestre
+
+  const curtidasDe = (id) => curtidas.filter((c) => c.post_id === id)
+  const curti = (id) => curtidas.some((c) => c.post_id === id && c.personagem_id === eu?.id)
+  async function curtir(p) {
+    const ja = curti(p.id)
+    // muda na hora e desfaz se o banco recusar
+    setCurtidas((cs) => (ja ? cs.filter((c) => !(c.post_id === p.id && c.personagem_id === eu.id))
+      : [...cs, { post_id: p.id, personagem_id: eu.id, created_at: new Date().toISOString() }]))
+    const { error } = ja
+      ? await supabase.from('corvo_curtidas').delete().eq('post_id', p.id).eq('personagem_id', eu.id)
+      : await supabase.from('corvo_curtidas').insert({ post_id: p.id, personagem_id: eu.id, cronica_id: historia.id })
+    if (error) { setErro('Não foi possível curtir: ' + error.message); carregar() }
+  }
 
   const topo = pilha[pilha.length - 1]
   const abrirPerfil = (chave) => { setEditando(false); setSecao(String(chave).startsWith('ia:') ? 'respostas' : 'posts'); setPilha((p) => [...p, { tipo: 'perfil', chave }]) }
@@ -304,9 +321,21 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
           )}
           <div className="corvo-post-acoes">
             {!p.resposta_a && <span title="Respostas">💬 {n}</span>}
+            {(() => {
+              const nc = curtidasDe(p.id).length
+              const ativo = curti(p.id)
+              const quem = curtidasDe(p.id).map((c) => porId[c.personagem_id]).filter(Boolean).map((x) => nomeDe(x))
+              return (
+                <button type="button" className={`corvo-curtir ${ativo ? 'ativo' : ''}`} onClick={(e) => { e.stopPropagation(); curtir(p) }}
+                  aria-label={ativo ? 'Descurtir' : 'Curtir'} aria-pressed={ativo} title={quem.length ? `Curtido por ${quem.join(', ')}` : 'Curtir'}>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill={ativo ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.8 3.8 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.4 0 5.6 3.3 4.4 6.7-1.7 4.7-9.2 9.3-9.2 9.3z" /></svg>
+                  {nc > 0 && <span>{nc}</span>}
+                </button>
+              )
+            })()}
             {p.ia && <span className="corvo-ia" title="Perfil gerado pela IA">perfil gerado</span>}
             {podeApagar(p) && (
-              <button type="button" onClick={(e) => { e.stopPropagation(); setApagar(p) }} aria-label="Apagar post" title="Apagar">
+              <button type="button" className="corvo-lixeira" onClick={(e) => { e.stopPropagation(); setApagar(p) }} aria-label="Apagar post" title="Apagar">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
               </button>
             )}
@@ -381,7 +410,9 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
     const nPosts = deles.filter((p) => !p.resposta_a).length
     const nResp = deles.filter((p) => p.resposta_a).length
     const nFotos = deles.filter((p) => p.imagem_url).length
-    const itens = secao === 'posts' ? deles.filter((p) => !p.resposta_a) : secao === 'respostas' ? deles.filter((p) => p.resposta_a) : deles.filter((p) => p.imagem_url)
+    const curtidosIds = pessoa ? curtidas.filter((c) => c.personagem_id === pessoa.id).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((c) => c.post_id) : []
+    const itens = secao === 'posts' ? deles.filter((p) => !p.resposta_a) : secao === 'respostas' ? deles.filter((p) => p.resposta_a)
+      : secao === 'curtidas' ? curtidosIds.map(postPorId).filter(Boolean) : deles.filter((p) => p.imagem_url)
     return (
       <div className="corvo-feed">
         <div className={`corvo-capa ${info?.corvo_capa_url ? 'com-imagem' : ''}`}
@@ -404,14 +435,15 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
             {info?.corvo_bio ? <p>{info.corvo_bio}</p> : pessoa?.epiteto ? <p className="suave">{pessoa.epiteto}</p> : null}
             {ia && <span className="corvo-ia">perfil gerado pela IA</span>}
             <div className="corvo-perfil-numeros">
-              <span><b>{nPosts}</b> posts</span>
-              <span><b>{nResp}</b> respostas</span>
-              <span><b>{nFotos}</b> fotos</span>
+              {[[nPosts, 'post', 'posts'], [nResp, 'resposta', 'respostas'], [nFotos, 'foto', 'fotos'],
+                [deles.reduce((t, p) => t + curtidasDe(p.id).length, 0), 'curtida recebida', 'curtidas recebidas']].map(([v, um, varios]) => (
+                <span key={um}><b>{v}</b> {v === 1 ? um : varios}</span>
+              ))}
             </div>
           </div>
         )}
         <div className="corvo-abas-perfil" role="tablist">
-          {[['posts', 'Posts'], ['respostas', 'Respostas'], ['midia', 'Mídia']].map(([id, r]) => (
+          {[['posts', 'Posts'], ['respostas', 'Respostas'], ['midia', 'Mídia'], ...(pessoa ? [['curtidas', 'Curtidas']] : [])].map(([id, r]) => (
             <button key={id} role="tab" aria-selected={secao === id} className={secao === id ? 'ativa' : ''} onClick={() => setSecao(id)}>{r}</button>
           ))}
         </div>
@@ -422,7 +454,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
             </div>
           ) : <div className="app-vazio">Nenhuma foto ainda.</div>
         ) : itens.length ? itens.map((p) => post(p, { contexto: true }))
-          : <div className="app-vazio">{secao === 'posts' ? 'Nenhum post ainda.' : 'Nenhuma resposta ainda.'}</div>}
+          : <div className="app-vazio">{secao === 'posts' ? 'Nenhum post ainda.' : secao === 'curtidas' ? 'Nenhuma curtida ainda.' : 'Nenhuma resposta escrita ainda.'}</div>}
       </div>
     )
   }
