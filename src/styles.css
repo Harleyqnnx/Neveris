@@ -1748,3 +1748,13 @@ span.corvo-foto-botao { cursor: default; }
 .corvo-ampliada { position: absolute; inset: 0; z-index: 25; background: rgba(5,4,8,.94); display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
 .corvo-ampliada img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .corvo-ampliada button { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(246,236,221,.15); color: #F6ECDD; cursor: pointer; }
+.corvo-pedir { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+.corvo-pedir-intro { margin: 0 0 4px; font-size: .8rem; line-height: 1.4; color: #F4A883; background: rgba(224,122,46,.1); border: 1px solid rgba(224,122,46,.25); border-radius: 12px; padding: 9px 11px; }
+.corvo-pedir label[for], .corvo-pedir .corvo-rotulo { font-size: .8rem; opacity: .75; margin-top: 4px; }
+.corvo-pedir textarea { resize: none; background: rgba(246,236,221,.05); border: 1px solid rgba(246,236,221,.1); border-radius: 12px; color: #F6ECDD; padding: 9px 11px; font: inherit; font-size: .88rem; }
+.corvo-pedir textarea:focus { outline: none; border-color: #E07A2E; }
+.corvo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.corvo-chips button { background: rgba(246,236,221,.05); border: 1px solid rgba(246,236,221,.14); color: rgba(246,236,221,.85); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: .78rem; cursor: pointer; }
+.corvo-chips button.ativo { background: #E07A2E; border-color: #E07A2E; color: #120E18; font-weight: 600; }
+.corvo-pedir .corvo-ia-opcao { margin: 6px 0 4px; }
+.corvo-pedir-ok { margin: 4px 0 0; font-size: .82rem; color: #F4A883; text-align: center; }

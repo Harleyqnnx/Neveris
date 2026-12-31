@@ -71,6 +71,59 @@ function Escrever({ placeholder, rotulo, botao, comOpcaoIa, comIa, setComIa, env
   )
 }
 
+const TONS = ['Neutro', 'Notícia', 'Alarmado', 'Fofoca', 'Engraçado', 'Misterioso']
+
+// aba do mestre: pede para a IA postar, de contas inventadas, sobre um assunto
+function PedirPost({ historia, aoCriar, setErro, pedirRespostas }) {
+  const [assunto, setAssunto] = useState('')
+  const [tom, setTom] = useState('Neutro')
+  const [qtd, setQtd] = useState(1)
+  const [comRespostas, setComRespostas] = useState(false)
+  const [gerando, setGerando] = useState(false)
+  const [feito, setFeito] = useState(null)
+  async function pedir(e) {
+    e.preventDefault()
+    if (!assunto.trim() || gerando) return
+    setGerando(true); setErro(''); setFeito(null)
+    const { data, error } = await supabase.functions.invoke('corvo-responder', {
+      body: { modo: 'post', cronica_id: historia.id, assunto: assunto.trim(), tom: tom === 'Neutro' ? '' : tom, quantidade: qtd },
+    })
+    setGerando(false)
+    if (error) {
+      let info = null
+      try { info = await error.context?.json?.() } catch { /* sem corpo */ }
+      setErro(info?.erro === 'sem_chave' ? 'A IA ainda não está ligada: falta colocar a chave do Gemini no Supabase.'
+        : info?.erro === 'lotado' ? info.mensagem : 'A IA não conseguiu postar agora' + (info?.mensagem ? `: ${info.mensagem}` : '.'))
+      return
+    }
+    const novos = data?.posts || []
+    setFeito(novos.length)
+    aoCriar(novos)
+    if (comRespostas) for (const p of novos) await pedirRespostas(p.id, 2)
+  }
+  return (
+    <div className="corvo-feed">
+      <form className="corvo-pedir" onSubmit={pedir}>
+        <p className="corvo-pedir-intro">✦ A IA posta de uma conta inventada de Neveris sobre o assunto que você escrever. Só o mestre vê esta aba.</p>
+        <label htmlFor="corvo-assunto">Assunto</label>
+        <textarea id="corvo-assunto" rows={4} maxLength={600} value={assunto} onChange={(e) => setAssunto(e.target.value)}
+          placeholder="Ex.: uma luz estranha foi vista sobre o lago de Estige ontem à noite" />
+        <span className="corvo-rotulo">Tom</span>
+        <div className="corvo-chips">
+          {TONS.map((t) => <button type="button" key={t} className={tom === t ? 'ativo' : ''} onClick={() => setTom(t)}>{t}</button>)}
+        </div>
+        <span className="corvo-rotulo">Quantos posts</span>
+        <div className="corvo-chips">
+          {[1, 2, 3].map((n) => <button type="button" key={n} className={qtd === n ? 'ativo' : ''} onClick={() => setQtd(n)}>{n === 1 ? '1 conta' : `${n} contas`}</button>)}
+        </div>
+        <label className="corvo-ia-opcao"><input type="checkbox" checked={comRespostas} onChange={(e) => setComRespostas(e.target.checked)} /> Outros moradores também respondem</label>
+        <button className="botao" disabled={gerando || !assunto.trim()}>{gerando ? '✦ A IA está escrevendo…' : '✦ Pedir post à IA'}</button>
+        {feito !== null && <p className="corvo-pedir-ok">{feito === 1 ? 'Post publicado no Início.' : `${feito} posts publicados no Início.`}</p>}
+      </form>
+    </div>
+  )
+}
+
 function EditarPerfil({ historia, pessoa, info, onSalvo, onCancelar }) {
   const [bio, setBio] = useState(info?.corvo_bio || '')
   const [capa, setCapa] = useState(info?.corvo_capa_url || null)
@@ -181,9 +234,9 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
   const abrirPost = (id) => setPilha((p) => [...p, { tipo: 'post', id }])
   const irPara = (a) => { setAba(a); setPilha([]); setEditando(false); setSecao('posts') }
 
-  async function pedirRespostas(postId) {
+  async function pedirRespostas(postId, quantidade = 3) {
     setGerando(postId); setErro(''); setFalhou(null)
-    const { data, error } = await supabase.functions.invoke('corvo-responder', { body: { post_id: postId, quantidade: 3 } })
+    const { data, error } = await supabase.functions.invoke('corvo-responder', { body: { post_id: postId, quantidade } })
     setGerando(null)
     if (error) {
       let info = null
@@ -378,7 +431,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
 
   const nomeDoPerfil = (chave) => { const pe = porId[chave]; if (pe) return nomeDe(pe); return lista.find((p) => chaveDe(p) === chave)?.autor_nome || 'Perfil' }
   const titulo = topo?.tipo === 'post' ? 'Post' : topo?.tipo === 'perfil' ? nomeDoPerfil(topo.chave)
-    : aba === 'pessoas' ? 'Pessoas' : aba === 'perfil' ? 'Seu perfil' : 'Corvo'
+    : aba === 'pessoas' ? 'Pessoas' : aba === 'ia' ? 'Pedir à IA' : aba === 'perfil' ? 'Seu perfil' : 'Corvo'
 
   return (
     <div className="app corvo">
@@ -404,6 +457,10 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
         {topo?.tipo === 'post' ? telaPost(topo.id)
           : topo?.tipo === 'perfil' ? telaPerfil(topo.chave)
             : aba === 'pessoas' ? telaPessoas()
+              : aba === 'ia' && mestre ? (
+                <PedirPost historia={historia} setErro={setErro} pedirRespostas={pedirRespostas}
+                  aoCriar={(novos) => setPosts((ps) => [...novos.filter((n) => !(ps || []).some((x) => x.id === n.id)), ...(ps || [])].sort((a, b) => b.created_at.localeCompare(a.created_at)))} />
+              )
               : aba === 'perfil' ? telaPerfil(eu.id)
                 : telaInicio()}
       </div>
@@ -412,6 +469,7 @@ export default function AppCorvo({ historia, eu, nomeDe, mestre }) {
         {[
           ['inicio', 'Início', <path key="i" d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />],
           ['pessoas', 'Pessoas', <g key="p"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" /><circle cx="17" cy="9" r="2.4" /><path d="M16.5 14.6c2.3.3 4 2 4.5 4.6" /></g>],
+          ...(mestre ? [['ia', 'Pedir à IA', <path key="a" d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" />]] : []),
           ['perfil', 'Perfil', <g key="u"><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20.5c.8-4 3.8-6.4 7.5-6.4s6.7 2.4 7.5 6.4" /></g>],
         ].map(([id, rotulo, desenho]) => (
           <button key={id} className={aba === id && !pilha.length ? 'ativa' : ''} onClick={() => irPara(id)} aria-label={rotulo}>

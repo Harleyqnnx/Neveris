@@ -18,6 +18,10 @@ Junkert (metrópole industrial moderna), Terraviva (megalópole moderna, inspira
 Asgor (planície agro-urbana), Santo Monte (cidade sagrada de altitude, influência católica), Betum (cidade tropical e pantanal, inspirada no Brasil),
 e as ilhas Morsena e Típora.`
 
+const CORES = ['#E07A2E', '#F4A883', '#7A6D7F', '#3B2A3F', '#b4531a', '#8e5a9e', '#4f7a8a', '#9a6b3f']
+const cor = () => CORES[Math.floor(Math.random() * CORES.length)]
+const limparUsuario = (u: unknown) => String(u || 'anonimo').replace(/[^a-z0-9_.]/gi, '').toLowerCase().slice(0, 30) || 'anonimo'
+
 let modelosCache: string[] | null = null
 async function listarModelos(chave: string) {
   const fixo = Deno.env.get('GEMINI_MODEL')
@@ -68,8 +72,51 @@ Deno.serve(async (req) => {
     const { data: admin } = await sb.rpc('sou_admin')
     if (!admin) return json({ erro: 'sem_permissao' }, 403)
 
-    const { post_id, quantidade } = await req.json()
+    const corpo = await req.json()
+    const { post_id, quantidade } = corpo
     const n = Math.min(Math.max(Number(quantidade) || 3, 1), 5)
+
+    // ---------- modo "post": o mestre pede posts novos sobre um assunto, de contas inventadas ----------
+    if (corpo.modo === 'post') {
+      const assunto = String(corpo.assunto || '').trim().slice(0, 600)
+      if (!assunto || !corpo.cronica_id) return json({ erro: 'sem_assunto', mensagem: 'Escreva o assunto do post.' }, 400)
+      const [{ data: hist }, { data: recentes }] = await Promise.all([
+        sb.from('cronicas').select('titulo').eq('id', corpo.cronica_id).maybeSingle(),
+        sb.from('corvo_posts').select('autor_usuario, texto').eq('cronica_id', corpo.cronica_id).is('resposta_a', null).order('created_at', { ascending: false }).limit(15),
+      ])
+      const tom = String(corpo.tom || '').trim().slice(0, 120)
+      const promptPost = `${MUNDO}
+
+Você escreve posts para o "Corvo", uma rede social parecida com o Twitter dentro desse universo, na história "${hist?.titulo || ''}".
+O mestre do RP pediu ${n === 1 ? 'um post' : `${n} posts`} sobre este assunto: """${assunto}"""${tom ? `\nTom pedido: ${tom}.` : ''}
+${recentes?.length ? `Posts recentes do feed (para não repetir contas nem ideias):\n${recentes.map((r: any) => `@${r.autor_usuario}: ${r.texto}`).join('\n')}` : ''}
+
+Cada post vem de uma conta INVENTADA de um morador de Neveris (nunca personagens conhecidos nem pessoas reais), cada uma com voz própria
+(testemunha, jornalista local, fofoqueiro, cético, comerciante, estudante, alguém de outra região...). Se fizer sentido, a conta pode ser de um jornal ou perfil de notícias local.
+Escreva em português do Brasil, no tom de rede social: até 260 caracteres, gírias ocasionais, emojis com moderação. Pode citar as regiões de Neveris.
+Trate o assunto como algo que está acontecendo no mundo, sem dizer que foi um pedido. Mantenha tudo adequado e sem conteúdo explícito.
+Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "handle_sem_arroba_minusculo", "texto": "..."}.`
+      const gp = await gerar(chave, { contents: [{ role: 'user', parts: [{ text: promptPost }] }], generationConfig: { responseMimeType: 'application/json', temperature: 1.05 } })
+      if (!gp.ok) {
+        const lotado = gp.status === 503 || gp.status === 429
+        return json({ erro: lotado ? 'lotado' : 'gemini', mensagem: lotado ? 'Os servidores grátis do Gemini estão cheios agora. Tente de novo em alguns minutos.' : (gp.mensagem || 'O Gemini recusou o pedido.') }, 502)
+      }
+      let itens: any[] = []
+      try { itens = JSON.parse(gp.d?.candidates?.[0]?.content?.parts?.map((x: any) => x.text).join('') || '[]') } catch { itens = [] }
+      if (!Array.isArray(itens)) itens = itens ? [itens] : []
+      const agora = Date.now()
+      const novas = itens.slice(0, n).filter((x) => x?.texto).map((x, i) => ({
+        cronica_id: corpo.cronica_id, resposta_a: null,
+        autor_nome: String(x.nome || 'Morador de Neveris').slice(0, 60), autor_usuario: limparUsuario(x.usuario), autor_cor: cor(),
+        texto: String(x.texto).slice(0, 500), ia: true,
+        created_at: new Date(agora + i * 1000).toISOString(), // um depois do outro no feed
+      }))
+      if (!novas.length) return json({ erro: 'sem_respostas', mensagem: 'A IA não devolveu posts desta vez.' }, 502)
+      const { data: feitos, error: e2 } = await sb.from('corvo_posts').insert(novas).select()
+      if (e2) return json({ erro: 'banco', mensagem: e2.message }, 500)
+      return json({ ok: true, modelo: gp.modelo, posts: feitos })
+    }
+
     const { data: post } = await sb.from('corvo_posts')
       .select('id, texto, imagem_url, cronica_id, autor_nome, autor_personagem_id, resposta_a').eq('id', post_id).maybeSingle()
     if (!post) return json({ erro: 'post_nao_encontrado' }, 404)
@@ -125,13 +172,12 @@ Responda SOMENTE com JSON: uma lista de objetos {"nome": "...", "usuario": "hand
     try { lista = JSON.parse(texto) } catch { lista = [] }
     if (!Array.isArray(lista)) lista = lista ? [lista] : []
 
-    const CORES = ['#E07A2E', '#F4A883', '#7A6D7F', '#3B2A3F', '#b4531a', '#8e5a9e', '#4f7a8a', '#9a6b3f']
     const linhas = lista.slice(0, n).filter((x) => x?.texto).map((x) => ({
       cronica_id: post.cronica_id,
       resposta_a: post.id,
       autor_nome: String(x.nome || 'Morador de Neveris').slice(0, 60),
-      autor_usuario: String(x.usuario || 'anonimo').replace(/[^a-z0-9_.]/gi, '').toLowerCase().slice(0, 30) || 'anonimo',
-      autor_cor: CORES[Math.floor(Math.random() * CORES.length)],
+      autor_usuario: limparUsuario(x.usuario),
+      autor_cor: cor(),
       texto: String(x.texto).slice(0, 500),
       ia: true,
     }))
