@@ -44,6 +44,90 @@ function Relogio({ ajusteSeg = 0 }) {
   return <span>{new Date(agora + ajusteSeg * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
 }
 
+// relógio grande da tela inicial (hora e data, na hora do jogo quando o mestre ajustou)
+function RelogioGrande({ ajusteSeg = 0 }) {
+  const [agora, setAgora] = useState(Date.now())
+  useEffect(() => { setAgora(Date.now()); const t = setInterval(() => setAgora(Date.now()), 5000); return () => clearInterval(t) }, [ajusteSeg])
+  const d = new Date(agora + ajusteSeg * 1000)
+  return (
+    <div className="inicio-relogio">
+      <strong>{d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</strong>
+      <span>{(() => { const t = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1) })()}</span>
+    </div>
+  )
+}
+
+// ---------- apps do celular ----------
+// cada app: id, nome e ícone. Por enquanto só o Sussurro; os próximos entram aqui.
+const APPS = [
+  {
+    id: 'sussurro', nome: 'Sussurro',
+    icone: (
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5z" />
+        <path d="M12 6.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+]
+
+function TelaInicial({ apps, setApps, avisos, abrir, ajusteSeg }) {
+  const [editando, setEditando] = useState(false)
+  const [escolhendo, setEscolhendo] = useState(false)
+  const naTela = apps.map((id) => APPS.find((a) => a.id === id)).filter(Boolean)
+  const fora = APPS.filter((a) => !apps.includes(a.id))
+  const segurar = useRef(null)
+  return (
+    <div className={`inicio ${editando ? 'editando' : ''}`}
+      onClick={(e) => { if (editando && e.target === e.currentTarget) setEditando(false) }}>
+      <RelogioGrande ajusteSeg={ajusteSeg} />
+      <div className="inicio-apps">
+        {naTela.map((a) => (
+          <div key={a.id} className="inicio-app">
+            <button className="inicio-icone" aria-label={editando ? `${a.nome} (editando)` : `Abrir ${a.nome}`}
+              onClick={() => { if (!editando) abrir(a.id) }}
+              onPointerDown={() => { segurar.current = setTimeout(() => setEditando(true), 600) }}
+              onPointerUp={() => clearTimeout(segurar.current)} onPointerLeave={() => clearTimeout(segurar.current)}
+              onContextMenu={(e) => { e.preventDefault(); setEditando(true) }}>
+              {a.icone}
+              {!editando && avisos[a.id] > 0 && <span className="app-badge inicio-badge">{avisos[a.id]}</span>}
+            </button>
+            {editando && <button className="inicio-remover" onClick={() => setApps(apps.filter((x) => x !== a.id))} aria-label={`Tirar ${a.nome} da tela`}>−</button>}
+            <span>{a.nome}</span>
+          </div>
+        ))}
+        {editando && (
+          <div className="inicio-app">
+            <button className="inicio-icone inicio-mais" onClick={() => setEscolhendo(true)} aria-label="Adicionar app">+</button>
+            <span>Adicionar</span>
+          </div>
+        )}
+      </div>
+      {naTela.length === 0 && !editando && <p className="inicio-vazio">Nenhum app na tela. Toque em “Editar” para adicionar.</p>}
+      <div className="inicio-rodape">
+        <button className="inicio-editar" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar'}</button>
+      </div>
+      {escolhendo && (
+        <div className="app-folha" role="dialog" aria-label="Adicionar app">
+          <div className="app-folha-topo">
+            <strong>Adicionar app</strong>
+            <button className="cel-fechar" onClick={() => setEscolhendo(false)} aria-label="Fechar">×</button>
+          </div>
+          <div className="app-folha-lista">
+            {fora.length === 0 && <div className="app-vazio">Todos os apps já estão na tela.</div>}
+            {fora.map((a) => (
+              <button key={a.id} className="app-item" onClick={() => { setApps([...apps, a.id]); setEscolhendo(false) }}>
+                <span className="inicio-icone pequeno">{a.icone}</span>
+                <span className="app-item-texto"><strong>{a.nome}</strong></span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // hora que a mensagem mostra (a do jogo, se o mestre mudou o relógio)
 const quando = (m) => m.data_exibida || m.created_at
 const doisDigitos = (n) => String(n).padStart(2, '0')
@@ -186,6 +270,10 @@ export default function Celular() {
   const [digitando, setDigitando] = useState({}) // conversa_id -> até quando mostrar "digitando…"
   const abertaRef = useRef(null)
   abertaRef.current = aberta
+  // tela inicial do celular: apps na tela (guardados neste aparelho) e qual app está aberto
+  const [appAberto, setAppAberto] = useState(null)
+  const [appsNaTela, setAppsNaTela] = useState(() => { try { return JSON.parse(localStorage.getItem('neveris-cel-apps')) || ['sussurro'] } catch { return ['sussurro'] } })
+  useEffect(() => { try { localStorage.setItem('neveris-cel-apps', JSON.stringify(appsNaTela)) } catch { /* sem armazenamento */ } }, [appsNaTela])
   const configRef = useRef(config)
   configRef.current = config
 
@@ -608,6 +696,11 @@ export default function Celular() {
   }
 
   const naoLidasOutros = Object.entries(naoLidasPorPersonagem).reduce((s, [id, n]) => s + (id !== eu?.id ? n : 0), 0)
+  // número no ícone do Sussurro na tela inicial: não lidas de quem estou usando (+ dos outros personagens, no mestre)
+  const naoLidasTotal = !eu ? 0 : listaConversas.reduce((t, { c }) => {
+    const lado = ladoDe(config.modo, eu.id, c.contato_id)
+    return t + (mestre && !(geraAviso(c) && lado === 'contato') ? 0 : (naoLidas[c.id]?.[ladoVisto(lado)] || 0))
+  }, 0) + (mestre ? naoLidasOutros : 0)
 
   // conversa aberta com os horários de leitura mais recentes (a lista é atualizada em tempo real)
   const conversaAtual = aberta?.conversa ? (conversas.find((c) => c.id === aberta.conversa.id) || aberta.conversa) : null
@@ -652,7 +745,11 @@ export default function Celular() {
                 <span className="celular-icones">●●●● 5G ▮</span>
               </div>
 
-              {!aberta ? (
+              {appAberto === null ? (
+                <TelaInicial apps={appsNaTela} setApps={setAppsNaTela} abrir={setAppAberto}
+                  avisos={{ sussurro: naoLidasTotal }}
+                  ajusteSeg={conversaRelogio?.relogio_modo === 'personalizado' ? conversaRelogio.relogio_ajuste_seg || 0 : 0} />
+              ) : !aberta ? (
                 <div className="app">
                   <div className="app-topo">
                     <button className="foto-perfil" onClick={abrirPerfil} aria-label="Abrir o perfil" title="Perfil">
@@ -1013,7 +1110,8 @@ export default function Celular() {
                   )}
                 </div>
               )}
-              <div className="celular-barra" />
+              {/* barra inferior: volta para a tela inicial */}
+              <button className="celular-barra" onClick={() => setAppAberto(null)} aria-label="Tela inicial" title="Tela inicial" />
             </div>
           </div>
         </div>
