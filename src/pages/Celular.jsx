@@ -303,6 +303,8 @@ export default function Celular() {
   const ultimoDigitando = useRef(0)
   const [digitando, setDigitando] = useState({}) // conversa_id -> até quando mostrar "digitando…"
   const abertaRef = useRef(null)
+  const mensagensRef = useRef([])
+  useEffect(() => { mensagensRef.current = mensagens }, [mensagens])
   abertaRef.current = aberta
   // tela inicial do celular: apps na tela (guardados neste aparelho) e qual app está aberto
   const [appAberto, setAppAberto] = useState(null)
@@ -384,9 +386,30 @@ export default function Celular() {
     await supabase.rpc('marcar_visto', { p_conversa: conversaId, p_lado: lado })
   }, [])
 
+  // busca de novo as mensagens da conversa aberta (depois de reconectar, voltar para a aba ou como garantia)
+  const recarregarAberta = useCallback(async () => {
+    const a = abertaRef.current
+    if (!a?.conversa) return
+    let consulta = supabase.from('mensagens').select('*').eq('conversa_id', a.conversa.id).order('created_at')
+    if (configRef.current.modo !== 'mestre' && a.conversa.oculta_jogador_em) consulta = consulta.gt('created_at', a.conversa.oculta_jogador_em)
+    const { data } = await consulta
+    if (!data || abertaRef.current?.conversa?.id !== a.conversa.id) return
+    const c = configRef.current
+    const meu = ladoDe(c.modo, c.euId, a.contato?.id)
+    if (data.some((m) => m.lado !== meu && !mensagensRef.current.some((x) => x.id === m.id))) { marcarVisto(a.conversa.id, ladoVisto(meu)); carregarConversas() }
+    setMensagens((lista) => {
+      const mudou = data.length !== lista.length || data.some((m, i) => JSON.stringify(m) !== JSON.stringify(lista[i]))
+      return mudou ? data : lista
+    })
+  }, [carregarConversas, marcarVisto])
+
+  // se a conexão em tempo real cair, tenta de novo
+  const [tentativaCanal, setTentativaCanal] = useState(0)
+
   // tempo real
   useEffect(() => {
-    const canal = supabase.channel('celular-neveris')
+    let refazer = null
+    const canal = supabase.channel('celular-neveris-' + tentativaCanal)
       .on('broadcast', { event: 'digitando' }, ({ payload }) => {
         if (!payload?.conversa_id) return
         // só mostra quando quem digita é outro personagem
@@ -416,10 +439,26 @@ export default function Celular() {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'cronicas' }, ({ new: n }) => {
         if (n?.id) setHistorias((hs) => hs?.map((h) => (h.id === n.id ? { ...h, relogio_ajuste_seg: n.relogio_ajuste_seg } : h)))
       })
-      .subscribe()
+      .subscribe((status, err) => {
+        if (status === 'SUBSCRIBED') { carregarConversas(); recarregarAberta() } // pega o que chegou enquanto estava desconectado
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('Sussurro: tempo real caiu, tentando de novo', status, err)
+          clearTimeout(refazer)
+          refazer = setTimeout(() => setTentativaCanal((n) => n + 1), 3000)
+        }
+      })
     canalRef.current = canal
-    return () => { supabase.removeChannel(canal); canalRef.current = null }
-  }, [carregarConversas, marcarVisto])
+    return () => { clearTimeout(refazer); supabase.removeChannel(canal); canalRef.current = null }
+  }, [carregarConversas, marcarVisto, recarregarAberta, tentativaCanal])
+
+  // garantia: ao voltar para a aba e, com uma conversa aberta, a cada 20 s
+  useEffect(() => {
+    const voltar = () => { if (document.visibilityState === 'visible') { carregarConversas(); recarregarAberta() } }
+    document.addEventListener('visibilitychange', voltar)
+    window.addEventListener('focus', voltar)
+    const id = setInterval(() => { if (document.visibilityState === 'visible' && abertaRef.current?.conversa) { recarregarAberta(); carregarConversas() } }, 20000)
+    return () => { document.removeEventListener('visibilitychange', voltar); window.removeEventListener('focus', voltar); clearInterval(id) }
+  }, [carregarConversas, recarregarAberta])
 
   // rola só a lista de mensagens do celular, nunca a página inteira
   useEffect(() => {
