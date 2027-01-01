@@ -291,12 +291,9 @@ export default function Celular() {
   const [respondendo, setRespondendo] = useState(null) // mensagem que está sendo respondida
   const [editando, setEditando] = useState(null) // mensagem que está sendo editada
   const [destaque, setDestaque] = useState(null) // mensagem citada que pisca ao ser tocada
-  const [ultimaAbertaId, setUltimaAbertaId] = useState(null) // o relógio do celular segue a última conversa aberta
   const campoTexto = useRef(null)
   const inputFoto = useRef(null)
   const [relogioAberto, setRelogioAberto] = useState(false)
-  const [relogioForm, setRelogioForm] = useState({ modo: 'real', data: '', hora: '' })
-  const [salvandoRelogio, setSalvandoRelogio] = useState(false)
   const fim = useRef(null)
   const listaMsgs = useRef(null)
   const canalRef = useRef(null)
@@ -514,7 +511,6 @@ export default function Celular() {
     setMensagens([])
     setSelecionada(null); setPerfilOutro(false); setFotoVer(null); setRelogioAberto(false); descartarFoto()
     setRespondendo(null); setEditando(null)
-    if (conversa) setUltimaAbertaId(conversa.id)
     if (conversa) {
       let consulta = supabase.from('mensagens').select('*').eq('conversa_id', conversa.id).order('created_at')
       // o jogador não vê o que veio antes de ele apagar a conversa
@@ -569,34 +565,7 @@ export default function Celular() {
     }).select('*').single()
     if (error) { setErro(error.message); return null }
     setAberta((a) => ({ ...a, conversa: data }))
-    setUltimaAbertaId(data.id)
     return data
-  }
-
-  function abrirRelogio() {
-    const ajuste = conversaAtual?.relogio_modo === 'personalizado' ? conversaAtual.relogio_ajuste_seg || 0 : 0
-    const d = new Date(Date.now() + ajuste * 1000)
-    setRelogioForm({
-      modo: conversaAtual?.relogio_modo || 'real',
-      data: `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`,
-      hora: `${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`,
-    })
-    setRelogioAberto(true)
-  }
-
-  async function salvarRelogio(e) {
-    e.preventDefault()
-    setSalvandoRelogio(true); setErro('')
-    const conversa = await garantirConversa()
-    if (!conversa) { setSalvandoRelogio(false); return }
-    const params = relogioForm.modo === 'real'
-      ? { p_conversa: conversa.id, p_modo: 'real' }
-      : { p_conversa: conversa.id, p_modo: 'personalizado', p_data: new Date(`${relogioForm.data}T${relogioForm.hora}`).toISOString() }
-    const { error } = await supabase.rpc('definir_relogio', params)
-    setSalvandoRelogio(false)
-    if (error) { setErro('Não foi possível mudar o relógio: ' + error.message); return }
-    setRelogioAberto(false)
-    carregarConversas()
   }
 
   async function enviar(e) {
@@ -785,16 +754,9 @@ export default function Celular() {
     const vistoOutro = meuLado === 'contato' ? conversaAtual.visto_jogador_em : conversaAtual.visto_mestre_em
     return Boolean(vistoOutro) && vistoOutro >= m.created_at
   }
-  // o relógio do topo do celular segue a hora do jogo: da conversa aberta ou, fora dela, da última conversa aberta
-  const conversaRelogio = aberta
-    ? conversaAtual
-    : (conversas.find((c) => c.id === ultimaAbertaId) || conversas[0] || null)
-  // hora do celular da história (o mestre muda pelo relógio da tela inicial); null = hora real
+  // um só relógio por história: o topo, a tela inicial, o Sussurro e as mensagens novas usam a mesma hora
   const relogioHistoria = historia?.relogio_ajuste_seg ?? null
-  // no topo: a conversa aberta com hora própria manda; senão, a da história; senão, como antes
-  const ajusteStatus = aberta && appAberto === 'sussurro' && conversaAtual?.relogio_modo === 'personalizado'
-    ? conversaAtual.relogio_ajuste_seg || 0
-    : relogioHistoria ?? (conversaRelogio?.relogio_modo === 'personalizado' ? conversaRelogio.relogio_ajuste_seg || 0 : 0)
+  const ajusteStatus = relogioHistoria ?? 0
   async function salvarRelogioHistoria(seg) {
     const { error } = await supabase.from('cronicas').update({ relogio_ajuste_seg: seg }).eq('id', historia.id)
     if (!error) setHistorias((hs) => hs.map((h) => (h.id === historia.id ? { ...h, relogio_ajuste_seg: seg } : h)))
@@ -997,8 +959,8 @@ export default function Celular() {
                       </span>
                     </button>
                     {mestre && (
-                      <button className={`chat-relogio ${conversaAtual?.relogio_modo === 'personalizado' ? 'ativo' : ''}`} onClick={abrirRelogio}
-                        aria-label="Data e hora da conversa" title="Data e hora da conversa">
+                      <button className={`chat-relogio ${relogioHistoria !== null ? 'ativo' : ''}`} onClick={() => setRelogioAberto(true)}
+                        aria-label="Hora e data do celular" title="Hora e data do celular (vale para a história toda)">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M5 4 2.5 6.5M19 4l2.5 2.5" />
                         </svg>
@@ -1126,30 +1088,7 @@ export default function Celular() {
                   </form>
 
                   {relogioAberto && mestre && (
-                    <div className="app-folha" role="dialog" aria-label="Data e hora da conversa">
-                      <div className="app-folha-topo">
-                        <strong>Data e hora</strong>
-                        <button onClick={() => setRelogioAberto(false)} aria-label="Fechar">✕</button>
-                      </div>
-                      <form className="relogio-form" onSubmit={salvarRelogio}>
-                        <small className="app-folha-dica">Vale para as próximas mensagens desta conversa. As que já foram mandadas mantêm a hora delas.</small>
-                        <label className={`relogio-opcao ${relogioForm.modo === 'real' ? 'ativa' : ''}`}>
-                          <input type="radio" name="modo" checked={relogioForm.modo === 'real'} onChange={() => setRelogioForm((f) => ({ ...f, modo: 'real' }))} />
-                          <span><strong>Seguir data e hora atuais</strong><small>As mensagens usam a hora de agora, do mundo real.</small></span>
-                        </label>
-                        <label className={`relogio-opcao ${relogioForm.modo === 'personalizado' ? 'ativa' : ''}`}>
-                          <input type="radio" name="modo" checked={relogioForm.modo === 'personalizado'} onChange={() => setRelogioForm((f) => ({ ...f, modo: 'personalizado' }))} />
-                          <span><strong>Personalizar</strong><small>Você escolhe a data e a hora do jogo. O relógio continua andando a partir daí.</small></span>
-                        </label>
-                        {relogioForm.modo === 'personalizado' && (
-                          <div className="relogio-campos">
-                            <label>Data<input type="date" required value={relogioForm.data} onChange={(e) => setRelogioForm((f) => ({ ...f, data: e.target.value }))} /></label>
-                            <label>Hora<input type="time" required value={relogioForm.hora} onChange={(e) => setRelogioForm((f) => ({ ...f, hora: e.target.value }))} /></label>
-                          </div>
-                        )}
-                        <button className="botao" disabled={salvandoRelogio}>{salvandoRelogio ? 'Salvando…' : 'Salvar'}</button>
-                      </form>
-                    </div>
+                    <AjusteRelogio ajusteSeg={relogioHistoria} onFechar={() => setRelogioAberto(false)} salvar={salvarRelogioHistoria} />
                   )}
 
                   {perfilOutro && outro && (
