@@ -39,16 +39,27 @@ function ladoDe(modo, euId, contatoId) {
 // marcar_visto e as contagens de não lidas usam "mestre" para o lado contato
 const ladoVisto = (lado) => (lado === 'contato' ? 'mestre' : 'jogador')
 
+// diferença entre o relógio deste aparelho e o do servidor: todos os celulares contam a partir da mesma hora
+let desvioServidor = 0
+const agoraCerto = () => Date.now() + desvioServidor
+async function acertarRelogio() {
+  const t0 = Date.now()
+  const { data } = await supabase.rpc('agora')
+  const t1 = Date.now()
+  const servidor = data ? new Date(data).getTime() : NaN
+  if (Number.isFinite(servidor) && t1 - t0 < 5000) desvioServidor = servidor - (t0 + t1) / 2
+}
+
 function Relogio({ ajusteSeg = 0 }) {
-  const [agora, setAgora] = useState(Date.now())
-  useEffect(() => { setAgora(Date.now()); const t = setInterval(() => setAgora(Date.now()), 5000); return () => clearInterval(t) }, [ajusteSeg])
+  const [agora, setAgora] = useState(agoraCerto())
+  useEffect(() => { setAgora(agoraCerto()); const t = setInterval(() => setAgora(agoraCerto()), 5000); return () => clearInterval(t) }, [ajusteSeg])
   return <span>{new Date(agora + ajusteSeg * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
 }
 
 // relógio grande da tela inicial (hora e data, na hora do jogo quando o mestre ajustou)
 function RelogioGrande({ ajusteSeg = 0 }) {
-  const [agora, setAgora] = useState(Date.now())
-  useEffect(() => { setAgora(Date.now()); const t = setInterval(() => setAgora(Date.now()), 5000); return () => clearInterval(t) }, [ajusteSeg])
+  const [agora, setAgora] = useState(agoraCerto())
+  useEffect(() => { setAgora(agoraCerto()); const t = setInterval(() => setAgora(agoraCerto()), 5000); return () => clearInterval(t) }, [ajusteSeg])
   const d = new Date(agora + ajusteSeg * 1000)
   return (
     <div className="inicio-relogio">
@@ -133,13 +144,13 @@ function TelaInicial({ apps, avisos, abrir, ajusteSeg, podeAjustar, salvarRelogi
 
 // janela para o mestre escolher a hora e a data do jogo
 function AjusteRelogio({ ajusteSeg, onFechar, salvar }) {
-  const d = new Date(Date.now() + (ajusteSeg || 0) * 1000)
+  const d = new Date(agoraCerto() + (ajusteSeg || 0) * 1000)
   const [data, setData] = useState(`${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`)
   const [hora, setHora] = useState(`${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`)
   const [salvando, setSalvando] = useState(false)
   async function confirmar(real) {
     setSalvando(true)
-    const alvo = real ? null : Math.ceil((new Date(`${data}T${hora}:00`).getTime() - Date.now()) / 1000)
+    const alvo = real ? null : Math.ceil((new Date(`${data}T${hora}:00`).getTime() - agoraCerto()) / 1000)
     await salvar(alvo)
     setSalvando(false); onFechar()
   }
@@ -450,11 +461,20 @@ export default function Celular() {
 
   // garantia: ao voltar para a aba e, com uma conversa aberta, a cada 20 s
   useEffect(() => {
-    const voltar = () => { if (document.visibilityState === 'visible') { carregarConversas(); recarregarAberta() } }
+    const relogio = async () => {
+      await acertarRelogio()
+      const id = configRef.current.historiaId
+      if (!id) return
+      const { data } = await supabase.from('cronicas').select('id, relogio_ajuste_seg').eq('id', id).maybeSingle()
+      if (data) setHistorias((hs) => hs?.map((h) => (h.id === data.id && h.relogio_ajuste_seg !== data.relogio_ajuste_seg ? { ...h, relogio_ajuste_seg: data.relogio_ajuste_seg } : h)))
+    }
+    relogio()
+    const voltar = () => { if (document.visibilityState === 'visible') { carregarConversas(); recarregarAberta(); relogio() } }
     document.addEventListener('visibilitychange', voltar)
     window.addEventListener('focus', voltar)
     const id = setInterval(() => { if (document.visibilityState === 'visible' && abertaRef.current?.conversa) { recarregarAberta(); carregarConversas() } }, 20000)
-    return () => { document.removeEventListener('visibilitychange', voltar); window.removeEventListener('focus', voltar); clearInterval(id) }
+    const idRelogio = setInterval(() => { if (document.visibilityState === 'visible') relogio() }, 30000)
+    return () => { document.removeEventListener('visibilitychange', voltar); window.removeEventListener('focus', voltar); clearInterval(id); clearInterval(idRelogio) }
   }, [carregarConversas, recarregarAberta])
 
   // rola só a lista de mensagens do celular, nunca a página inteira
