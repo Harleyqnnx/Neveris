@@ -126,6 +126,8 @@ export default function EditarPersonagem() {
       // o endereço da página é criado sozinho a partir do nome e não muda depois
       slug: (!novo && campos.slug) ? campos.slug : await slugLivre('personagens', campos.nome, novo ? null : id),
       ordem: Number(campos.ordem) || 0,
+      // a parte da Tríade só vale para fichas da Tríade
+      categorias: (campos.categorias || []).filter((c) => campos.tipo === 'triade' || !TAGS_TRIADE.includes(c)),
     }
     // campos de texto vazios viram null
     for (const k of Object.keys(dados)) if (dados[k] === '') dados[k] = null
@@ -265,15 +267,31 @@ export default function EditarPersonagem() {
               </div>
             </div>
             {!ehFicha && <p className="suave" style={{ marginTop: -6 }}>As fichas do Bestiário (criaturas, entidades e Tríade) viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</p>}
+            {p.tipo === 'triade' && (
+              <div className="campo">
+                <span className="rotulo-campo" id="parte-triade">Parte da Tríade</span>
+                <div className="escolha-triade" role="radiogroup" aria-labelledby="parte-triade">
+                  {TAGS_TRIADE.map((t) => {
+                    const ativa = (p.categorias || []).includes(t)
+                    return (
+                      <button type="button" key={t} role="radio" aria-checked={ativa} className={`opcao-triade ${ativa ? 'ativa' : ''}`}
+                        onClick={() => setP((a) => ({ ...a, categorias: [...(ativa ? [] : [t]), ...(a.categorias || []).filter((c) => !TAGS_TRIADE.includes(c))] }))}>
+                        {t}
+                      </button>
+                    )
+                  })}
+                </div>
+                <small>Funciona como tag: aparece na ficha e dá para pesquisar por ela no Bestiário. Toque de novo para desmarcar.</small>
+              </div>
+            )}
             {!ehFicha && (
               <div className="campo">
                 <label htmlFor="categorias">Tags</label>
-                <CampoTags id="categorias" valor={p.categorias || []} onMudar={(v) => setP((a) => ({ ...a, categorias: v }))}
-                  sugestoes={p.tipo === 'triade' ? [...new Set([...TAGS_TRIADE, ...sugestoesCategorias])] : sugestoesCategorias}
-                  placeholder={p.tipo === 'triade' ? 'Ex.: Profanus, e aperte Enter' : 'Ex.: Demônio, e aperte Enter'} />
-                <small>{p.tipo === 'triade'
-                  ? 'Marque a qual parte da Tríade esta ficha pertence: Profanus, Sacrilos ou Liberus. Dá para pesquisar por elas no Bestiário.'
-                  : 'Agrupam fichas do Bestiário diferentes entre si (ex.: vários tipos de demônio). Dá para pesquisar por elas no Bestiário.'}</small>
+                <CampoTags id="categorias"
+                  valor={(p.categorias || []).filter((c) => p.tipo !== 'triade' || !TAGS_TRIADE.includes(c))}
+                  onMudar={(v) => setP((a) => ({ ...a, categorias: [...(a.tipo === 'triade' ? (a.categorias || []).filter((c) => TAGS_TRIADE.includes(c)) : []), ...v.filter((c) => a.tipo !== 'triade' || !TAGS_TRIADE.includes(c))] }))}
+                  sugestoes={sugestoesCategorias.filter((c) => !TAGS_TRIADE.includes(c))} placeholder="Ex.: Demônio, e aperte Enter" />
+                <small>Agrupam fichas do Bestiário diferentes entre si (ex.: vários tipos de demônio). Dá para pesquisar por elas no Bestiário.</small>
               </div>
             )}
             <div className="escolhas-linha">

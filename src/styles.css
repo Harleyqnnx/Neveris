@@ -1801,3 +1801,8 @@ span.corvo-foto-botao { cursor: default; }
 .inicio-quem small { font-size: .72rem; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inicio-quem-seta { color: #E07A2E; font-size: 1rem; margin-left: 2px; }
 .inicio-personas { max-height: 46vh; overflow-y: auto; }
+.escolha-triade { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.opcao-triade { flex: 1 1 120px; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(246,236,221,.16); background: rgba(246,236,221,.04); color: var(--texto, #F6ECDD); font: inherit; font-weight: 600; letter-spacing: .02em; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.opcao-triade:hover { border-color: #E07A2E; }
+.opcao-triade.ativa { background: #E07A2E; border-color: #E07A2E; color: #120E18; }
+.rotulo-campo { font-weight: 700; font-size: .95rem; }
