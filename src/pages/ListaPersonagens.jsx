@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Estrela } from '../components/Icones'
 import { CartaoPersonagem, Carregando, Vazio } from '../components/Comuns'
-import { TIPOS_PLURAL, useConsulta } from '../lib/dados'
+import { TIPOS_PLURAL, TIPOS_BESTIARIO, useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
 import { SeletorOrdem, organizar, useOrdem } from '../components/Ordenacao'
 
@@ -24,8 +24,8 @@ const TEXTOS = {
     titulo: 'Bestiário',
     texto: 'Criaturas além do humano e entidades que caminham pela Terra de Neveris. Cada uma também serve de tag nas fichas dos personagens.',
     vazio: 'O bestiário ainda está vazio.',
-    tipos: ['criatura', 'entidade'],
-    novos: [['criatura', '+ Adicionar criatura'], ['entidade', '+ Adicionar entidade']],
+    tipos: TIPOS_BESTIARIO,
+    novos: [['criatura', '+ Adicionar criatura'], ['entidade', '+ Adicionar entidade'], ['profanus', '+ Profanus'], ['sacrilos', '+ Sacrilos'], ['liberus', '+ Liberus']],
     busca: 'Buscar por nome, tag, resumo ou crônica…',
     ordens: ['alfabetica', 'recentes', 'historias', 'categorias', 'tipo'],
   },

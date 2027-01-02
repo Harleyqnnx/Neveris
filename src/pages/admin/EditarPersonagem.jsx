@@ -5,7 +5,7 @@ import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
 import JanelaEscolha from '../../components/JanelaEscolha'
 import CampoImagem, { prepararImagem } from '../../components/CampoImagem'
-import { CATEGORIAS, TIPOS } from '../../lib/dados'
+import { CATEGORIAS, TIPOS, TIPOS_BESTIARIO, TIPO_NOVO, doBestiario, usaCamposEntidade } from '../../lib/dados'
 import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = {
@@ -38,13 +38,13 @@ export default function EditarPersonagem() {
   const inputGaleria = useRef()
 
   useEffect(() => {
-    supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').in('tipo', ['criatura', 'entidade']).order('nome')
+    supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').in('tipo', TIPOS_BESTIARIO).order('nome')
       .then(({ data }) => setOpcoesTag(data || []))
     supabase.from('cronicas').select('id, titulo, categoria, resumo, capa_url').order('titulo')
       .then(({ data }) => setOpcoesCronica(data || []))
     supabase.from('personagens').select('id, nome, tipo, imagem_url, resumo, epiteto').in('tipo', ['escolhido', 'personagem']).order('nome')
       .then(({ data }) => setOpcoesPessoa((data || []).filter((x) => x.id !== id)))
-    supabase.from('personagens').select('categorias').in('tipo', ['criatura', 'entidade'])
+    supabase.from('personagens').select('categorias').in('tipo', TIPOS_BESTIARIO)
       .then(({ data }) => setSugestoesCategorias([...new Set((data || []).flatMap((x) => x.categorias || []))].sort((a, b) => a.localeCompare(b))))
     if (novo) return
     supabase.from('personagem_tags').select('tag_id').eq('personagem_id', id).then(({ data }) => setTags((data || []).map((x) => x.tag_id)))
@@ -197,7 +197,7 @@ export default function EditarPersonagem() {
       <div className="painel-topo">
         <div>
           <Link to="/admin" className="sobretitulo" style={{ textDecoration: 'none' }}>← Painel</Link>
-          <h2 style={{ margin: 0 }}>{novo ? ({ escolhido: 'Novo Escolhido', personagem: 'Novo personagem', criatura: 'Nova criatura', entidade: 'Nova entidade' }[p.tipo]) : p.nome || 'Editar personagem'}</h2>
+          <h2 style={{ margin: 0 }}>{novo ? TIPO_NOVO[p.tipo] : p.nome || 'Editar personagem'}</h2>
         </div>
         {!novo && <Link to={`/personagem/${p.slug}`} className="botao secundario">Ver página</Link>}
       </div>
@@ -258,14 +258,13 @@ export default function EditarPersonagem() {
                     </>
                   ) : (
                     <>
-                      <option value="criatura">Criatura</option>
-                      <option value="entidade">Entidade</option>
+                      {TIPOS_BESTIARIO.map((tp) => <option key={tp} value={tp}>{TIPOS[tp]}</option>)}
                     </>
                   )}
                 </select>
               </div>
             </div>
-            {!ehFicha && <p className="suave" style={{ marginTop: -6 }}>Criaturas e entidades viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</p>}
+            {!ehFicha && <p className="suave" style={{ marginTop: -6 }}>As fichas do Bestiário (criaturas, entidades, Profanus, Sacrilos e Liberus) viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</p>}
             {!ehFicha && (
               <div className="campo">
                 <label htmlFor="categorias">Tags</label>
@@ -332,14 +331,14 @@ export default function EditarPersonagem() {
                 <input id="jogador" placeholder="Quem joga com este personagem" value={p.jogador} onChange={mudar('jogador')} />
               </div>
             )}
-            {p.tipo === 'criatura' ? (
+            {doBestiario(p.tipo) && !usaCamposEntidade(p.tipo) ? (
               <div className="linha-campos">
                 <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="Onde vive, de onde vem…" value={p.origem} onChange={mudar('origem')} /></div>
                 <div className="campo"><label htmlFor="tempo_vida">Tempo médio de vida</label><input id="tempo_vida" placeholder="Ex.: 300 anos" value={p.tempo_vida} onChange={mudar('tempo_vida')} /></div>
                 <div className="campo"><label htmlFor="alimentacao">Se alimenta de</label><input id="alimentacao" placeholder="Ex.: sangue, sonhos, frutas silvestres" value={p.alimentacao} onChange={mudar('alimentacao')} /></div>
                 <div className="campo"><label htmlFor="surgidos_pelo">Surgidos pelo</label><input id="surgidos_pelo" placeholder="Ex.: desejo de Vesperos" value={p.surgidos_pelo} onChange={mudar('surgidos_pelo')} /></div>
               </div>
-            ) : p.tipo === 'entidade' ? (
+            ) : usaCamposEntidade(p.tipo) ? (
               <div className="linha-campos">
                 <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="De onde vem…" value={p.origem} onChange={mudar('origem')} /></div>
                 <div className="campo"><label htmlFor="conceito">Conceito</label><input id="conceito" placeholder="Ex.: a luz que guia os perdidos" value={p.conceito} onChange={mudar('conceito')} /></div>

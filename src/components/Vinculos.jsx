@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Estrela } from './Icones'
 import { supabase } from '../lib/supabase'
+import { TIPOS_BESTIARIO, TIPOS_PLURAL, doBestiario as ehDoBestiario } from '../lib/dados'
 
 const CAMPOS = 'id, nome, slug, imagem_url, tipo'
 
@@ -9,8 +10,8 @@ const CAMPOS = 'id, nome, slug, imagem_url, tipo'
 export default function Vinculos({ personagem, admin }) {
   const [vinculos, setVinculos] = useState([])
   const [todos, setTodos] = useState([])
-  // fichas do Bestiário se ligam a criaturas e entidades; Escolhidos e personagens, entre si
-  const doBestiario = ['criatura', 'entidade'].includes(personagem.tipo)
+  // fichas do Bestiário se ligam a outras fichas do Bestiário; Escolhidos e personagens, entre si
+  const doBestiario = ehDoBestiario(personagem.tipo)
   const [abrirForm, setAbrirForm] = useState(false)
   const [alvo, setAlvo] = useState('')
   const [relacao, setRelacao] = useState('')
@@ -70,12 +71,11 @@ export default function Vinculos({ personagem, admin }) {
               <option value="">Escolha…</option>
               {doBestiario ? (
                 <>
-                  <optgroup label="Criaturas">
-                    {todos.filter((t) => t.tipo === 'criatura' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-                  </optgroup>
-                  <optgroup label="Entidades">
-                    {todos.filter((t) => t.tipo === 'entidade' && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-                  </optgroup>
+                  {TIPOS_BESTIARIO.map((tp) => (
+                    <optgroup key={tp} label={TIPOS_PLURAL[tp]}>
+                      {todos.filter((t) => t.tipo === tp && !jaLigados.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                    </optgroup>
+                  ))}
                 </>
               ) : (
                 <>

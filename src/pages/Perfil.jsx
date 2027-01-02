@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown'
 import { Estrela } from '../components/Icones'
 import { CartaoPersonagem, Carregando, Vazio } from '../components/Comuns'
 import Vinculos from '../components/Vinculos'
-import { CATEGORIAS, TIPOS, useConsulta } from '../lib/dados'
+import { CATEGORIAS, TIPOS, doBestiario, usaCamposEntidade, useConsulta } from '../lib/dados'
 import { useAuth } from '../lib/auth'
 
 export default function Perfil() {
@@ -22,13 +22,13 @@ export default function Perfil() {
   if (!dados) return <div className="container" style={{ padding: '80px 0' }}><Vazio titulo="Este personagem não foi encontrado." /></div>
 
   const p = dados
-  const ficha = (p.tipo === 'criatura' ? [
+  const ficha = (doBestiario(p.tipo) && !usaCamposEntidade(p.tipo) ? [
     ['Tipo', TIPOS[p.tipo]],
     ['Origem', p.origem],
     ['Tempo médio de vida', p.tempo_vida],
     ['Se alimenta de', p.alimentacao],
     ['Surgidos pelo', p.surgidos_pelo],
-  ] : p.tipo === 'entidade' ? [
+  ] : usaCamposEntidade(p.tipo) ? [
     ['Tipo', TIPOS[p.tipo]],
     ['Origem', p.origem],
     ['Conceito', p.conceito],

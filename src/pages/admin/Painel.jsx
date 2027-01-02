@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Carregando, Vazio } from '../../components/Comuns'
-import { CATEGORIAS, TIPOS, formatarData, useConsulta } from '../../lib/dados'
+import { CATEGORIAS, TIPOS, doBestiario, formatarData, useConsulta } from '../../lib/dados'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 
@@ -48,7 +48,7 @@ function ConfirmarExclusao({ alvo, onCancelar, onExcluido }) {
     onExcluido(alvo)
   }
   const extra = {
-    personagens: alvo.tipo === 'criatura' || alvo.tipo === 'entidade'
+    personagens: doBestiario(alvo.tipo)
       ? 'A ficha também sai das tags e dos vínculos das outras fichas.'
       : 'Os vínculos, referências e conversas do Celular desta ficha também serão apagados.',
     cronicas: 'As conversas do Celular desta história e os vínculos com personagens e mapas também serão apagados.',
@@ -138,7 +138,7 @@ export default function Painel() {
     return [...lista].sort(cmp)
   }
   const escolhidos = ordenar((personagens.dados || []).filter((p) => vivo(p) && ['escolhido', 'personagem'].includes(p.tipo)), 'escolhidos')
-  const bestiario = ordenar((personagens.dados || []).filter((p) => vivo(p) && ['criatura', 'entidade'].includes(p.tipo)), 'bestiario')
+  const bestiario = ordenar((personagens.dados || []).filter((p) => vivo(p) && doBestiario(p.tipo)), 'bestiario')
   const listaMapas = ordenar((mapas.dados || []).filter(vivo), 'mapas')
   const listaCronicas = ordenar((cronicas.dados || []).filter(vivo), 'cronicas')
 
@@ -150,7 +150,7 @@ export default function Painel() {
   ]
   const NOVO = {
     escolhidos: ['/admin/personagem/novo?tipo=escolhido', '+ Novo Escolhido'],
-    bestiario: ['/admin/personagem/novo?tipo=criatura', '+ Nova criatura ou entidade'],
+    bestiario: ['/admin/personagem/novo?tipo=criatura', '+ Nova ficha do Bestiário'],
     cronicas: ['/admin/cronica/novo', '+ Nova crônica'],
     mapas: ['/admin/mapa/novo', '+ Novo mapa'],
   }
