@@ -25,7 +25,7 @@ const TEXTOS = {
     texto: 'Criaturas além do humano e entidades que caminham pela Terra de Neveris. Cada uma também serve de tag nas fichas dos personagens.',
     vazio: 'O bestiário ainda está vazio.',
     tipos: TIPOS_BESTIARIO,
-    novos: [['criatura', '+ Adicionar criatura'], ['entidade', '+ Adicionar entidade'], ['triade', '+ Adicionar à Tríade']],
+    novos: [['criatura', '+ Adicionar criatura'], ['entidade', '+ Adicionar entidade'], ['deus', '+ Adicionar deus'], ['triade', '+ Adicionar à Tríade']],
     busca: 'Buscar por nome, tag, resumo ou crônica…',
     ordens: ['alfabetica', 'recentes', 'historias', 'categorias', 'tipo'],
   },

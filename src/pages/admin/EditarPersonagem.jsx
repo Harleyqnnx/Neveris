@@ -130,6 +130,8 @@ export default function EditarPersonagem() {
       categorias: (campos.categorias || []).filter((c) => campos.tipo === 'triade' || !TAGS_TRIADE.includes(c)),
       // "criado por" é usado por entidades (texto livre) e pela Tríade (Humanos ou Deuses); as outras divisões não têm
       criado_por: ['entidade', 'triade'].includes(campos.tipo) ? campos.criado_por : null,
+      // a Entidade que criou o deus
+      entidade_id: campos.tipo === 'deus' ? campos.entidade_id || null : null,
     }
     // campos de texto vazios viram null
     for (const k of Object.keys(dados)) if (dados[k] === '') dados[k] = null
@@ -383,7 +385,18 @@ export default function EditarPersonagem() {
                 <div className="campo"><label htmlFor="origem">Origem</label><input id="origem" placeholder="De onde vem…" value={p.origem} onChange={mudar('origem')} /></div>
                 <div className="campo"><label htmlFor="conceito">Conceito</label><input id="conceito" placeholder="Ex.: a luz que guia os perdidos" value={p.conceito} onChange={mudar('conceito')} /></div>
                 <div className="campo"><label htmlFor="funcao">Função</label><input id="funcao" placeholder="Ex.: rege o universo de Neveris" value={p.funcao} onChange={mudar('funcao')} /></div>
-                <div className="campo"><label htmlFor="criado_por">Criado por</label><input id="criado_por" placeholder="Ex.: o desejo dos idealizadores" value={p.criado_por} onChange={mudar('criado_por')} /></div>
+                {p.tipo === 'deus' ? (
+                  <div className="campo">
+                    <label htmlFor="entidade_id">Criado pela Entidade</label>
+                    <select id="entidade_id" value={p.entidade_id || ''} onChange={mudar('entidade_id')}>
+                      <option value="">Escolha a Entidade…</option>
+                      {opcoesTag.filter((o) => o.tipo === 'entidade').map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+                    </select>
+                    {!opcoesTag.some((o) => o.tipo === 'entidade') && <small>Nenhuma Entidade criada ainda. <Link to="/admin/personagem/novo?tipo=entidade">Criar uma</Link>.</small>}
+                  </div>
+                ) : (
+                  <div className="campo"><label htmlFor="criado_por">Criado por</label><input id="criado_por" placeholder="Ex.: o desejo dos idealizadores" value={p.criado_por} onChange={mudar('criado_por')} /></div>
+                )}
               </div>
             ) : (
               <div className="linha-campos">

@@ -6,6 +6,7 @@ export const TIPOS = {
   personagem: 'Personagem',
   criatura: 'Criatura',
   entidade: 'Entidade',
+  deus: 'Deus',
   triade: 'Tríade',
 }
 
@@ -14,18 +15,19 @@ export const TIPOS_PLURAL = {
   personagem: 'Personagens',
   criatura: 'Criaturas',
   entidade: 'Entidades',
+  deus: 'Deuses',
   triade: 'Tríade',
 }
 
 // divisões do Bestiário (todas funcionam como tags nas fichas dos personagens)
-export const TIPOS_BESTIARIO = ['criatura', 'entidade', 'triade']
+export const TIPOS_BESTIARIO = ['criatura', 'entidade', 'deus', 'triade']
 // tags próprias da Tríade
 export const TAGS_TRIADE = ['Profanus', 'Sacrilos', 'Liberus']
 export const doBestiario = (tipo) => TIPOS_BESTIARIO.includes(tipo)
 // título de uma ficha nova
-export const TIPO_NOVO = { escolhido: 'Novo Escolhido', personagem: 'Novo personagem', criatura: 'Nova criatura', entidade: 'Nova entidade', triade: 'Nova ficha da Tríade' }
-// campos da ficha: entidades têm conceito/função; as outras divisões usam os campos de criatura
-export const usaCamposEntidade = (tipo) => tipo === 'entidade'
+export const TIPO_NOVO = { escolhido: 'Novo Escolhido', personagem: 'Novo personagem', criatura: 'Nova criatura', entidade: 'Nova entidade', deus: 'Novo deus', triade: 'Nova ficha da Tríade' }
+// campos da ficha: entidades e deuses têm conceito/função; as outras divisões usam os campos de criatura
+export const usaCamposEntidade = (tipo) => tipo === 'entidade' || tipo === 'deus'
 
 export const CATEGORIAS = {
   historia: 'História',

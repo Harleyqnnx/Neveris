@@ -15,7 +15,7 @@ export default function Perfil() {
 
   const { dados, carregando } = useConsulta((sb) =>
     sb.from('personagens')
-      .select('*, cronica_personagens(cronicas(id, titulo, slug, categoria, publico)), tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(id, nome, slug, tipo)), portadores:personagem_tags!personagem_tags_tag_id_fkey(p:personagens!personagem_tags_personagem_id_fkey(id, nome, slug, tipo, imagem_url, epiteto, jogador, academia, publico))')
+      .select('*, cronica_personagens(cronicas(id, titulo, slug, categoria, publico)), tags:personagem_tags!personagem_tags_personagem_id_fkey(tag:personagens!personagem_tags_tag_id_fkey(id, nome, slug, tipo)), portadores:personagem_tags!personagem_tags_tag_id_fkey(p:personagens!personagem_tags_personagem_id_fkey(id, nome, slug, tipo, imagem_url, epiteto, jogador, academia, publico)), criadora:entidade_id(id, nome, slug), deuses:personagens!entidade_id(id, nome, slug, tipo, imagem_url, epiteto, publico)')
       .eq('slug', slug).maybeSingle(), [slug, admin])
 
   if (carregando) return <Carregando />
@@ -34,7 +34,9 @@ export default function Perfil() {
     ['Origem', p.origem],
     ['Conceito', p.conceito],
     ['Função', p.funcao],
-    ['Criado por', p.criado_por],
+    p.tipo === 'deus'
+      ? ['Criado pela Entidade', p.criadora ? <Link to={`/personagem/${p.criadora.slug}`}>{p.criadora.nome}</Link> : null]
+      : ['Criado por', p.criado_por],
   ] : [
     ['Tipo', p.tipo === 'escolhido' ? null : TIPOS[p.tipo]],
     ['Jogador', p.jogador],
@@ -120,6 +122,15 @@ export default function Perfil() {
               <h3 style={{ marginTop: '2em' }}>Quem é {p.nome}</h3>
               <div className="grade grade-pequena">
                 {portadores.map((x) => <CartaoPersonagem key={x.id} p={x} mostrarPrivado={admin} />)}
+              </div>
+            </>
+          )}
+
+          {p.tipo === 'entidade' && (p.deuses || []).length > 0 && (
+            <>
+              <h3 style={{ marginTop: '2em' }}>Deuses criados por {p.nome}</h3>
+              <div className="grade grade-pequena">
+                {p.deuses.map((x) => <CartaoPersonagem key={x.id} p={x} mostrarPrivado={admin} />)}
               </div>
             </>
           )}
