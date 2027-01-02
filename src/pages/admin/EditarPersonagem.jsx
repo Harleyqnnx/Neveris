@@ -5,7 +5,7 @@ import { Carregando } from '../../components/Comuns'
 import { Estrela } from '../../components/Icones'
 import JanelaEscolha from '../../components/JanelaEscolha'
 import CampoImagem, { prepararImagem } from '../../components/CampoImagem'
-import { CATEGORIAS, TIPOS, TIPOS_BESTIARIO, TIPO_NOVO, doBestiario, usaCamposEntidade } from '../../lib/dados'
+import { CATEGORIAS, TAGS_TRIADE, TIPOS, TIPOS_BESTIARIO, TIPO_NOVO, doBestiario, usaCamposEntidade } from '../../lib/dados'
 import { enviarImagem, slugLivre, supabase } from '../../lib/supabase'
 
 const VAZIO = {
@@ -264,13 +264,16 @@ export default function EditarPersonagem() {
                 </select>
               </div>
             </div>
-            {!ehFicha && <p className="suave" style={{ marginTop: -6 }}>As fichas do Bestiário (criaturas, entidades, Profanus, Sacrilos e Liberus) viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</p>}
+            {!ehFicha && <p className="suave" style={{ marginTop: -6 }}>As fichas do Bestiário (criaturas, entidades e Tríade) viram tags que você pode pôr nas fichas dos Escolhidos e personagens.</p>}
             {!ehFicha && (
               <div className="campo">
                 <label htmlFor="categorias">Tags</label>
                 <CampoTags id="categorias" valor={p.categorias || []} onMudar={(v) => setP((a) => ({ ...a, categorias: v }))}
-                  sugestoes={sugestoesCategorias} placeholder="Ex.: Demônio, e aperte Enter" />
-                <small>Agrupam criaturas e entidades diferentes entre si (ex.: vários tipos de demônio). Dá para pesquisar por elas no Bestiário.</small>
+                  sugestoes={p.tipo === 'triade' ? [...new Set([...TAGS_TRIADE, ...sugestoesCategorias])] : sugestoesCategorias}
+                  placeholder={p.tipo === 'triade' ? 'Ex.: Profanus, e aperte Enter' : 'Ex.: Demônio, e aperte Enter'} />
+                <small>{p.tipo === 'triade'
+                  ? 'Marque a qual parte da Tríade esta ficha pertence: Profanus, Sacrilos ou Liberus. Dá para pesquisar por elas no Bestiário.'
+                  : 'Agrupam fichas do Bestiário diferentes entre si (ex.: vários tipos de demônio). Dá para pesquisar por elas no Bestiário.'}</small>
               </div>
             )}
             <div className="escolhas-linha">
