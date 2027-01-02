@@ -28,6 +28,7 @@ export default function Perfil() {
     ['Tempo médio de vida', p.tempo_vida],
     ['Se alimenta de', p.alimentacao],
     ['Surgidos pelo', p.surgidos_pelo],
+    ['Criado por', p.tipo === 'triade' ? p.criado_por : null],
   ] : usaCamposEntidade(p.tipo) ? [
     ['Tipo', TIPOS[p.tipo]],
     ['Origem', p.origem],

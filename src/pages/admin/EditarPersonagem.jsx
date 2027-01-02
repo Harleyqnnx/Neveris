@@ -128,6 +128,8 @@ export default function EditarPersonagem() {
       ordem: Number(campos.ordem) || 0,
       // a parte da Tríade só vale para fichas da Tríade
       categorias: (campos.categorias || []).filter((c) => campos.tipo === 'triade' || !TAGS_TRIADE.includes(c)),
+      // "criado por" é usado por entidades (texto livre) e pela Tríade (Humanos ou Deuses); as outras divisões não têm
+      criado_por: ['entidade', 'triade'].includes(campos.tipo) ? campos.criado_por : null,
     }
     // campos de texto vazios viram null
     for (const k of Object.keys(dados)) if (dados[k] === '') dados[k] = null
@@ -282,6 +284,23 @@ export default function EditarPersonagem() {
                   })}
                 </div>
                 <small>Funciona como tag: aparece na ficha e dá para pesquisar por ela no Bestiário. Toque de novo para desmarcar.</small>
+              </div>
+            )}
+            {p.tipo === 'triade' && (
+              <div className="campo">
+                <span className="rotulo-campo" id="criado-triade">Criado por</span>
+                <div className="escolha-triade" role="radiogroup" aria-labelledby="criado-triade">
+                  {['Humanos', 'Deuses'].map((q) => {
+                    const ativa = p.criado_por === q
+                    return (
+                      <button type="button" key={q} role="radio" aria-checked={ativa} className={`opcao-triade ${ativa ? 'ativa' : ''}`}
+                        onClick={() => setP((a) => ({ ...a, criado_por: ativa ? '' : q }))}>
+                        {q}
+                      </button>
+                    )
+                  })}
+                </div>
+                <small>Toque de novo para desmarcar.</small>
               </div>
             )}
             {!ehFicha && (
